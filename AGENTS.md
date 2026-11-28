@@ -168,7 +168,7 @@ src-tauri/
     ├── lib.rs                            # tray, single-instance, DB init, commands, deep link, WSDL fetch state, keyring plugin
     ├── db/                               # schema, editor/settings CRUD, shared_uploads CRUD, WSDL schema
     │   ├── mod.rs                        # core: AppDb, schema/ensure_column, CRUD fn; `#[cfg(test)] pub(crate) mod dbtests;`
-    │   └── dbtests.rs                    # #[cfg(test)] zone moved out of db.rs (budget, ≤700): 15 #[test] + helpers
+    │   └── dbtests.rs                    # #[cfg(test)] zone moved out of db.rs (budget, ≤700): 13 #[test] + helpers
     ├── processor/                        # large-file XML/JSON processing (split of the 1332-line processor.rs)
     │   ├── mod.rs                        # core (~286): ProcessResult, escape_xml_text/escape_json/decode_entities/unescape_json, stream_json_pretty/stream_xml_pretty/write_temp, process_file/process_large_file/save_text_file; `pub(crate) mod format; pub(crate) mod xml; use xml::*; #[cfg(test)] pub(crate) mod processortests;`
     │   ├── format.rs                     # core (~295): JsonLayout + format_json_tolerant/parse_json_value/split_json_junk/with_json_junk/json_shape_score/json_tolerant_candidate/serialize_json_value/json_unescape_candidates/format_json_content
@@ -956,7 +956,7 @@ core с исходной pub-видимостью; `pub(crate) use` реэксп
 `rest/{dbtests,resttests,httptests}.rs` (42 `#[test]`: 13/13/16; каждый лист несёт набор
 хелперов зоны — memory_db/property/file_row/row_counts/simple_draft/plain_values/values_with_a_secret/
 prepare_headers_adds_the_default_headers_and_the_dump_keeps_them — ровно один раз; неиспользуемые
-копии вычищены, бюджеты 503/563/435, все ≤700). `pub(crate)` поля структур продвинуты там, где сплит
+копии вычищены, бюджеты 503/563/433, все ≤700). `pub(crate)` поля структур продвинуты там, где сплит
 демотировал видимость (PreparedCall.body/headers/method/url). `db.rs` `..Default::default()` needless
 update убран, `mod.rs` fold→`.any()`, too_many_arguments allow на двух cmd_ врапперах и load_request_values,
 xsd.rs markup `#[allow(dead_code)]`, `#![allow(unused_imports)]` в mod.rs core use-блоке, `cargo clippy --fix`
