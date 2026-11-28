@@ -1,17 +1,6 @@
-use std::collections::HashMap;
 use std::path::Path;
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 
 use reqwest::header::{HeaderName, HeaderValue};
-use reqwest::{Client, Method, StatusCode, Url, Version};
-use rusqlite::{params, Connection, OptionalExtension};
-use serde::{Deserialize, Serialize};
-use tokio::sync::oneshot;
-use uuid::Uuid;
-
-use crate::db::AppDb;
-use crate::vars::{self, VarValues};
 
 use super::*;
 
@@ -80,7 +69,6 @@ pub fn is_text_content_type(content_type: &str) -> bool {
 /// inside `filename="a;b.txt"` does not end the value. The surrounding quotes are
 /// removed; nothing is unescaped, matching `dispositionParameter` in
 /// `src/lib/utils/rest.ts`.
-
 pub(crate) fn disposition_parameter<'a>(value: &'a str, name: &str) -> Option<&'a str> {
     let bytes = value.as_bytes();
     let mut index = 0;
@@ -139,7 +127,6 @@ pub(crate) fn disposition_parameter<'a>(value: &'a str, name: &str) -> Option<&'
 /// Strips the `UTF-8''` charset prefix of an RFC 5987 value, exactly like
 /// `filenameFromDisposition` in `src/lib/utils/rest.ts`; any other charset stays part
 /// of the text, so both sides answer the same for a value neither can decode.
-
 pub(crate) fn strip_utf8_charset(value: &str) -> &str {
     match value.get(..7) {
         Some(prefix) if prefix.eq_ignore_ascii_case("UTF-8''") => &value[7..],
@@ -171,7 +158,6 @@ pub fn filename_from_content_disposition(value: &str) -> Option<String> {
 /// True when the disposition type is `attachment`. Only the token before the first
 /// `;` counts, so `inline; filename="attachment.pdf"` is not an attachment. Mirrors
 /// `isAttachmentDisposition` in `src/lib/utils/rest.ts`.
-
 pub(crate) fn is_attachment_disposition(value: &str) -> bool {
     value
         .split(';')
@@ -215,7 +201,6 @@ pub(crate) fn has_header(headers: &[RestProperty], name: &str) -> bool {
 
 /// Content type of a body. A multipart body always carries its boundary, so the
 /// client can never supply a wrong one by hand.
-
 pub(crate) fn default_content_type(body_type: &str, boundary: Option<&str>) -> String {
     match body_type {
         "json" => "application/json".to_string(),
@@ -230,7 +215,6 @@ pub(crate) fn default_content_type(body_type: &str, boundary: Option<&str>) -> S
 }
 
 /// Stands in for the boundary in a raw dump whose boundary is not chosen yet.
-
 pub(crate) fn content_type_for_path(path: &Path) -> String {
     mime_guess::from_path(path)
         .first_raw()
@@ -239,7 +223,6 @@ pub(crate) fn content_type_for_path(path: &Path) -> String {
 }
 
 /// Last segment of a POSIX or Windows path.
-
 pub(crate) fn filename_of(path: &str) -> String {
     let trimmed = path.trim_end_matches(|char| char == '/' || char == '\\');
     match trimmed.rfind(|char| char == '/' || char == '\\') {
@@ -250,7 +233,6 @@ pub(crate) fn filename_of(path: &str) -> String {
 
 /// Name a file part carries on the wire: the alias the user kept, else the picked
 /// path's file name.
-
 pub(crate) fn file_part_filename(file: &RestFileRow) -> String {
     if !file.filename.trim().is_empty() {
         return file.filename.trim().to_string();
@@ -261,7 +243,6 @@ pub(crate) fn file_part_filename(file: &RestFileRow) -> String {
 /// Part names and filenames are written inside the quoting of
 /// `Content-Disposition`, so the quote delimiter and the framing characters are
 /// neutralised instead of breaking the header.
-
 pub(crate) fn sanitized_parameter(value: &str) -> String {
     value
         .chars()
@@ -275,7 +256,6 @@ pub(crate) fn sanitized_parameter(value: &str) -> String {
 
 /// RFC 5987 `attr-char`: characters a `filename*` may carry unescaped. A filename
 /// outside that set additionally gets the extended parameter, as the client does.
-
 pub(crate) fn is_attr_char(char: char) -> bool {
     char.is_ascii_alphanumeric()
         || matches!(
@@ -310,7 +290,6 @@ pub(crate) fn needs_extended_filename(filename: &str) -> bool {
 }
 
 /// Same percent set as `encodeURIComponent`, which the client writes in its preview.
-
 pub(crate) fn percent_encode_attr(value: &str) -> String {
     let mut out = String::new();
     for byte in value.as_bytes() {
@@ -346,7 +325,6 @@ pub(crate) fn file_disposition(name: &str, filename: &str) -> String {
 /// validates the template text, never the value behind it, so this runs on resolved text.
 /// HTAB stays legal, exactly as `utils/rest.ts::CONTROL_CHARACTER` and
 /// `http::HeaderValue` allow it.
-
 pub(crate) fn check_resolved_value(field: &str, value: &str) -> Result<(), String> {
     let character = value
         .chars()
@@ -363,7 +341,6 @@ pub(crate) fn check_resolved_value(field: &str, value: &str) -> Result<(), Strin
 /// The printable text of a control character, so an error names what was found. Uses the
 /// same glyphs as `utils/rest.ts::describeCharacter`; HTAB and SP never reach here because
 /// both are allowed on the wire.
-
 pub(crate) fn describe_control_character(character: char) -> String {
     match character {
         '\r' => "␍".to_string(),
@@ -374,7 +351,6 @@ pub(crate) fn describe_control_character(character: char) -> String {
 
 /// Header rows are resolved before `http::HeaderValue` sees them: that type also refuses
 /// a line break, but with a text no error mapping knows.
-
 pub(crate) fn check_resolved_headers(headers: &[RestProperty]) -> Result<(), String> {
     for header in headers {
         check_resolved_value(header.name.trim(), &header.value)?;

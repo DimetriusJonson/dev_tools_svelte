@@ -403,7 +403,7 @@ impl<'a> Walk<'a> {
         }
 
         let marker = key(uri, local);
-        if self.active.iter().any(|known| *known == marker) {
+        if self.active.contains(&marker) {
             self.note(&format!("cycle:{local}"));
             return Some(Definition::unknown(local));
         }
@@ -936,7 +936,7 @@ fn add_uri(uri: &str, out: &mut Vec<String>) {
 fn collect_uris(kind: &Kind, uri: &str, out: &mut Vec<String>) {
     add_uri(uri, out);
     match kind {
-        Kind::Leaf { .. } | Kind::Unknown => {}
+        Kind::Leaf | Kind::Unknown => {}
         Kind::Composite { fields } => {
             for field in fields {
                 add_uri(&field.uri, out);
@@ -1140,13 +1140,14 @@ impl Printer {
 /// inside the tag of their parent rather than as markup of their own.
 fn fields_of(kind: &Kind) -> &[Field] {
     match kind {
-        Kind::Composite { fields } => &fields,
+        Kind::Composite { fields } => fields,
         _ => &[],
     }
 }
 
 impl Printer {
     /// Markup of one field, with nothing commented yet and no cardinality note.
+    #[allow(dead_code)]
     fn markup(&self, field: &Field, indent: usize) -> Vec<String> {
         self.markup_inner(field, indent, true)
     }

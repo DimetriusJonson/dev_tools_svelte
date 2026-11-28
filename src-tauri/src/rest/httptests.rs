@@ -22,20 +22,6 @@ fn file_row(name: &str, path: &str, filename: &str) -> RestFileRow {
     }
 }
 
-fn row_counts(connection: &Connection) -> (i64, i64) {
-    let files: i64 = connection
-        .query_row("SELECT COUNT(*) FROM rest_request_files", [], |row| {
-            row.get(0)
-        })
-        .expect("file count");
-    let fields: i64 = connection
-        .query_row("SELECT COUNT(*) FROM rest_request_multipart", [], |row| {
-            row.get(0)
-        })
-        .expect("multipart count");
-    (files, fields)
-}
-
 fn simple_draft(name: &str) -> RestRequestDraft {
     RestRequestDraft {
         project_id: None,
@@ -71,17 +57,6 @@ fn values_with_a_secret(secure: &[&str]) -> VarValues {
         values.masked.insert(key, vars::SECRET_MASK.to_string());
     }
     values
-}
-
-fn prepare_headers_adds_the_default_headers_and_the_dump_keeps_them() {
-    let url = normalize_rest_url("https://example.com/api").expect("url");
-    let resolved = resolve_body("json", "", &[], &[], &[], "unused").expect("body");
-    let headers = prepare_headers(&url, &[], &resolved, "json", None);
-    let raw = build_raw_request("GET", &url, &headers, "");
-    assert!(raw.contains("user-agent: WebDevUsefulTools Client"));
-    assert!(raw.contains("accept-encoding: gzip"));
-    assert!(raw.contains("host: example.com"));
-    assert!(!raw.contains("content-length"));
 }
 
 #[test]

@@ -935,6 +935,6 @@ mod tests {
         assert_eq!(failed.error.as_deref(), Some("port busy"));
 
         state.stop();
-        assert_eq!(*receiver.borrow_and_update(), true);
+        assert!(*receiver.borrow_and_update());
     }
 }

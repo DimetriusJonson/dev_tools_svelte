@@ -507,7 +507,7 @@ fn remove_tree(conn: &Connection, file_id: &str) -> Result<(), String> {
 fn display_name(url: &reqwest::Url) -> String {
     let last = url
         .path_segments()
-        .and_then(|segments| segments.last())
+        .and_then(|mut segments| segments.next_back())
         .unwrap_or_default()
         .trim();
     if last.is_empty() {
@@ -737,7 +737,7 @@ fn write_tree(
             let mut order: i64 = 0;
             for endpoint in &operation.endpoints {
                 let address = (endpoint.url.clone(), endpoint.soap_version.clone());
-                if seen.iter().any(|known| *known == address) {
+                if seen.contains(&address) {
                     continue;
                 }
                 seen.push(address.clone());

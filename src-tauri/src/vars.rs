@@ -1151,7 +1151,7 @@ mod tests {
         let url = Url::parse("https://example.com/path?x=%7B%7Bq%7D%7D&y=1").expect("url");
         let replaced = substitute_url(&url, &values).expect("substituted");
         assert_eq!(replaced.query_pairs().count(), 2);
-        assert_eq!(replaced.query_pairs().nth(0).unwrap().1, "hello world");
+        assert_eq!(replaced.query_pairs().next().unwrap().1, "hello world");
         assert_eq!(replaced.path(), "/path");
         // The rebuilt query uses the form encoding, so a space in a value becomes `+`.
         assert_eq!(

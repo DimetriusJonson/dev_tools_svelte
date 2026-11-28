@@ -1,16 +1,6 @@
-use std::collections::HashMap;
-use std::path::Path;
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
-
 use reqwest::header::{HeaderName, HeaderValue};
 use reqwest::{Client, Method, StatusCode, Url, Version};
-use rusqlite::{params, Connection, OptionalExtension};
-use serde::{Deserialize, Serialize};
-use tokio::sync::oneshot;
-use uuid::Uuid;
 
-use crate::db::AppDb;
 use crate::vars::{self, VarValues};
 
 use super::*;
@@ -102,7 +92,6 @@ pub fn build_raw_request(method: &str, url: &Url, headers: &[RestProperty], body
 ///
 /// `Version`'s `Display` is not implemented in the `http` crate; `Debug` prints the
 /// protocol token (`HTTP/1.1`, `HTTP/2.0`), which is what the wire format wants.
-
 pub fn build_status_line(version: Version, status: StatusCode) -> String {
     match status.canonical_reason() {
         Some(reason) => format!("{version:?} {} {reason}", status.as_u16()),
@@ -143,7 +132,6 @@ pub(crate) struct PreparedCall {
 }
 
 /// A boundary that cannot appear inside the body it separates: a fresh UUID.
-
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn prepare_call(
     method: &str,

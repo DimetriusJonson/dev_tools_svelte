@@ -1,17 +1,5 @@
-use std::collections::HashMap;
-use std::path::Path;
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
-
-use reqwest::header::{HeaderName, HeaderValue};
-use reqwest::{Client, Method, StatusCode, Url, Version};
 use rusqlite::{params, Connection, OptionalExtension};
-use serde::{Deserialize, Serialize};
-use tokio::sync::oneshot;
 use uuid::Uuid;
-
-use crate::db::AppDb;
-use crate::vars::{self, VarValues};
 
 use super::*;
 
@@ -23,7 +11,6 @@ pub(crate) fn next_sort_order(conn: &Connection, table: &str) -> rusqlite::Resul
 /// Tab codes are stored lowercase. A value outside the panel's own list — an empty code
 /// from a draft written before the tabs were stored, or a hand-edited row — reads as the
 /// first tab, so the panel never renders a tab that does not exist.
-
 pub fn read_rest_request(conn: &Connection, id: &str) -> rusqlite::Result<Option<RestRequest>> {
     let mut statement = conn.prepare(
         r#"

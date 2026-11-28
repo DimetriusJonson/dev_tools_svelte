@@ -1,14 +1,4 @@
-use std::collections::HashMap;
-use std::path::Path;
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
-
-use reqwest::header::{HeaderName, HeaderValue};
-use reqwest::{Client, Method, StatusCode, Url, Version};
 use rusqlite::{params, Connection, OptionalExtension};
-use serde::{Deserialize, Serialize};
-use tokio::sync::oneshot;
-use uuid::Uuid;
 
 use crate::db::AppDb;
 use crate::vars::{self, VarValues};
@@ -125,7 +115,6 @@ pub(crate) fn write_form(
 
 /// The Form tab's field table, stored apart from the Form-encode rows so switching
 /// between the two tabs never rewrites either one.
-
 pub(crate) fn multipart_for(
     conn: &Connection,
     request_id: &str,
@@ -188,7 +177,6 @@ pub(crate) fn files_for(conn: &Connection, request_id: &str) -> rusqlite::Result
 
 /// File rows keep only the path and the display name, so a row whose name is blank has
 /// nothing to attach to and is not stored — the client reports it as `name-required`.
-
 pub(crate) fn write_files(
     conn: &Connection,
     request_id: &str,

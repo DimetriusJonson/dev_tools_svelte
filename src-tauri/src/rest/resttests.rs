@@ -73,17 +73,6 @@ fn values_with_a_secret(secure: &[&str]) -> VarValues {
     values
 }
 
-fn prepare_headers_adds_the_default_headers_and_the_dump_keeps_them() {
-    let url = normalize_rest_url("https://example.com/api").expect("url");
-    let resolved = resolve_body("json", "", &[], &[], &[], "unused").expect("body");
-    let headers = prepare_headers(&url, &[], &resolved, "json", None);
-    let raw = build_raw_request("GET", &url, &headers, "");
-    assert!(raw.contains("user-agent: WebDevUsefulTools Client"));
-    assert!(raw.contains("accept-encoding: gzip"));
-    assert!(raw.contains("host: example.com"));
-    assert!(!raw.contains("content-length"));
-}
-
 #[test]
 fn form_rows_are_stored_in_their_own_table() {
     let connection = memory_db();
@@ -151,7 +140,6 @@ fn form_rows_are_stored_in_their_own_table() {
 }
 
 /** (file rows, field rows) still in the tables, to prove deletes clean up. */
-
 #[test]
 fn multipart_rows_survive_a_round_trip_a_duplicate_and_a_delete() {
     let connection = memory_db();

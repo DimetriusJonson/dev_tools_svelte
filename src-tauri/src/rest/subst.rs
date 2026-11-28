@@ -1,17 +1,6 @@
 use std::collections::HashMap;
-use std::path::Path;
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 
-use reqwest::header::{HeaderName, HeaderValue};
 use reqwest::{Client, Method, StatusCode, Url, Version};
-use rusqlite::{params, Connection, OptionalExtension};
-use serde::{Deserialize, Serialize};
-use tokio::sync::oneshot;
-use uuid::Uuid;
-
-use crate::db::AppDb;
-use crate::vars::{self, VarValues};
 
 use super::*;
 
@@ -32,7 +21,6 @@ pub(crate) fn substitute_rows(
 /// The JSON/XML/Text buffer is only part of the wire body when that tab is the one being
 /// sent. Substituting a buffer the selected tab ignores would make a template nobody sends
 /// block the request, which is the opposite of what `referenced_var_names` reports.
-
 pub(crate) fn substitute_body(
     body: &str,
     body_type: &str,
@@ -48,7 +36,6 @@ pub(crate) fn substitute_body(
 /// because the client writes `{{ token }}` into the URL as `%7B%7Btoken%7D%7D`, and only
 /// the body the selected tab produces is scanned, so an unused buffer with a broken
 /// template does not block a send.
-
 pub(crate) fn referenced_var_names(
     url: &Url,
     headers: &[RestProperty],
@@ -93,7 +80,6 @@ pub(crate) fn referenced_var_names(
 /// written into the body verbatim, which is why they are checked too — but only when the
 /// Form tab is what goes on the wire, because a leftover file row of another body type is
 /// never sent and must not block the request.
-
 pub(crate) fn reject_unsupported_templates(
     url: &Url,
     headers: &[RestProperty],
@@ -130,7 +116,6 @@ pub(crate) fn reject_unsupported_templates(
 /// A template in the host or the port makes the URL unparseable, so `normalize_rest_url`
 /// fails before `substitute_url` can name it. The client refuses the same request as an
 /// unsupported template, so the backend reports the same thing instead of a port error.
-
 pub(crate) fn normalize_url_with_vars(url: &str) -> Result<Url, String> {
     normalize_rest_url(url).map_err(|error| {
         let authority = url.split(['?', '#']).next().unwrap_or(url);

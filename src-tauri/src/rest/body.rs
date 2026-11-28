@@ -1,17 +1,6 @@
-use std::collections::HashMap;
 use std::path::Path;
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 
-use reqwest::header::{HeaderName, HeaderValue};
-use reqwest::{Client, Method, StatusCode, Url, Version};
-use rusqlite::{params, Connection, OptionalExtension};
-use serde::{Deserialize, Serialize};
-use tokio::sync::oneshot;
 use uuid::Uuid;
-
-use crate::db::AppDb;
-use crate::vars::{self, VarValues};
 
 use super::*;
 
@@ -19,7 +8,6 @@ pub(crate) const MULTIPART_BOUNDARY_PLACEHOLDER: &str = "BoundaryPlaceholder";
 
 /// Media type of a file part: the desktop counterpart of
 /// `utils/rest.ts::contentTypeForFilename`.
-
 pub fn encode_multipart(
     fields: &[RestProperty],
     files: &[RestFileRow],
@@ -75,7 +63,6 @@ pub fn encode_multipart(
 /// Raw-request dump of a multipart body. File payloads are replaced by a marker: the
 /// dump is stored as text, so a binary blob would not survive it. Mirrors
 /// `utils/rest.ts::buildMultipartPreview`.
-
 pub fn multipart_dump(fields: &[RestProperty], files: &[RestFileRow], boundary: &str) -> String {
     let mut out = String::new();
     for field in fields {
@@ -116,7 +103,6 @@ pub fn multipart_dump(fields: &[RestProperty], files: &[RestFileRow], boundary: 
 /// Percent-encode set of `application/x-www-form-urlencoded`: unreserved ASCII plus
 /// `*` stays literal, spaces become `+`, every other byte becomes `%XX`. Mirrors
 /// `URLSearchParams.toString()` used by the frontend.
-
 pub(crate) fn encode_form_value(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     for byte in value.bytes() {
@@ -133,7 +119,6 @@ pub(crate) fn encode_form_value(value: &str) -> String {
 
 /// Serialises the Form-encode table into a request body. Rows with a blank name are
 /// skipped, matching how they are persisted in `rest_request_form`.
-
 pub fn encode_form_urlencoded(rows: &[RestProperty]) -> String {
     let mut parts: Vec<String> = Vec::with_capacity(rows.len());
     for row in rows {
@@ -152,7 +137,6 @@ pub fn encode_form_urlencoded(rows: &[RestProperty]) -> String {
 /// Body that goes on the wire, plus the text version of the same body for the raw
 /// dump. A multipart dump replaces file payloads with a marker, because the dump is
 /// stored as text and binary bytes would not survive that.
-
 pub struct ResolvedBody {
     pub wire: Vec<u8>,
     pub dump: String,
@@ -161,7 +145,6 @@ pub struct ResolvedBody {
 /// Chooses the body that goes on the wire. The Form-encode table and the Form tab's
 /// tables have their own storage and take priority whenever their tab is selected;
 /// the JSON/XML/Text buffer is then ignored and never modified.
-
 pub fn resolve_body(
     body_type: &str,
     body: &str,

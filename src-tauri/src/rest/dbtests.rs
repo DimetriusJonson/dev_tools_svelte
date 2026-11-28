@@ -14,28 +14,6 @@ fn property(name: &str, value: &str) -> RestProperty {
     }
 }
 
-fn file_row(name: &str, path: &str, filename: &str) -> RestFileRow {
-    RestFileRow {
-        name: name.to_string(),
-        path: path.to_string(),
-        filename: filename.to_string(),
-    }
-}
-
-fn row_counts(connection: &Connection) -> (i64, i64) {
-    let files: i64 = connection
-        .query_row("SELECT COUNT(*) FROM rest_request_files", [], |row| {
-            row.get(0)
-        })
-        .expect("file count");
-    let fields: i64 = connection
-        .query_row("SELECT COUNT(*) FROM rest_request_multipart", [], |row| {
-            row.get(0)
-        })
-        .expect("multipart count");
-    (files, fields)
-}
-
 fn simple_draft(name: &str) -> RestRequestDraft {
     RestRequestDraft {
         project_id: None,
@@ -53,36 +31,6 @@ fn simple_draft(name: &str) -> RestRequestDraft {
     }
 }
 
-fn plain_values(entries: &[(&str, &str)]) -> VarValues {
-    let mut values = VarValues::default();
-    for (name, value) in entries {
-        let key = name.to_ascii_lowercase();
-        values.real.insert(key.clone(), value.to_string());
-        values.masked.insert(key, value.to_string());
-    }
-    values
-}
-
-fn values_with_a_secret(secure: &[&str]) -> VarValues {
-    let mut values = VarValues::default();
-    for name in secure {
-        let key = name.to_ascii_lowercase();
-        values.real.insert(key.clone(), "s3cret".to_string());
-        values.masked.insert(key, vars::SECRET_MASK.to_string());
-    }
-    values
-}
-
-fn prepare_headers_adds_the_default_headers_and_the_dump_keeps_them() {
-    let url = normalize_rest_url("https://example.com/api").expect("url");
-    let resolved = resolve_body("json", "", &[], &[], &[], "unused").expect("body");
-    let headers = prepare_headers(&url, &[], &resolved, "json", None);
-    let raw = build_raw_request("GET", &url, &headers, "");
-    assert!(raw.contains("user-agent: WebDevUsefulTools Client"));
-    assert!(raw.contains("accept-encoding: gzip"));
-    assert!(raw.contains("host: example.com"));
-    assert!(!raw.contains("content-length"));
-}
 #[test]
 fn normalizes_urls() {
     assert_eq!(
