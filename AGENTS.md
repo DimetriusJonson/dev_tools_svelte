@@ -181,8 +181,13 @@ src-tauri/
     ├── wsdl/
     │   ├── mod.rs                        # WSDL models/constants + the 12 `cmd_*` Tauri command wrappers
     │   ├── parser.rs                     # WSDL 1.1 `XmlDom` arena, `parse_wsdl`, `fetch_wsdl`
-    │   ├── xsd.rs                        # XSD index and SOAP request-template generator
-    │   └── store.rs                      # WSDL projects/files/services/operations/endpoints/state CRUD
+    │   ├── xsd.rs                        # XSD index and SOAP request-template generator (phase 7d-xsd pending: 2310 rows, mod-tests zone ~940 > budget — needs a printer leaf + zone sub-split)
+    │   └── store/                          # WSDL import persistence (split of the 1607-line store.rs)
+    │       ├── mod.rs                      # core (~264): WsdlProject/File/Service/Operation/Endpoint/State rows, 12 cmd_* wrappers, `pub(crate) mod rows; pub(crate) mod persist; pub(crate) mod state; use rows::*; use persist::*; use state::*; #[cfg(test)] pub(crate) mod storetests;`
+    │       ├── rows.rs                     # core (~78): ID_SEPARATOR + decode_headers/next_sort_order/select_service_tree/select_operation_detail/state_for_write/state_for_read/summary_of/workspace_services_and_files/template_for
+    │       ├── persist.rs                  # core (~530): 12 command bodies — list/create/rename/delete_projects, list/delete/import_wsdl_files, get_wsdl_operation, save/clear_wsdl_operation_state, save/drop_wsdl_response + locked_headers/soap_action_for_call/editable_for_save/merge_locked_headers/kept_endpoint_ids/reimported rows + start_wsdl_import/fetch_wsdl/workspace_uri/import_error
+    │       ├── state.rs                    # core (~300): display_name/operation_keys/read_state/select_wsdl_operation + session state (WsdlFetchState/cancel/clear, select_operation_detail re-applies locked headers)
+    │       └── storetests.rs               # #[cfg(test)] zone moved out of store.rs (12 #[test]); `use super::*;` + leaf-only use-bundle from the original header (SOAP_VERSION_11, Connection), lock_error stays mod.rs-only
     └── http_server.rs                    # axum share server on port 3030: GET reads + DELETE by id
 
 src-tauri/tests/http_client.rs            # reqwest/axum plain-HTTP round trip
