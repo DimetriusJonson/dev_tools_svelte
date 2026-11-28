@@ -154,7 +154,15 @@ src-tauri/
     ├── db/                               # schema, editor/settings CRUD, shared_uploads CRUD, WSDL schema
     │   ├── mod.rs                        # core: AppDb, schema/ensure_column, CRUD fn; `#[cfg(test)] pub(crate) mod dbtests;`
     │   └── dbtests.rs                    # #[cfg(test)] zone moved out of db.rs (budget, ≤700): 15 #[test] + helpers
-    ├── processor.rs                      # large-file XML/JSON processing
+    ├── processor/                        # large-file XML/JSON processing (split of the 1332-line processor.rs)
+    │   ├── mod.rs                        # core (~286): ProcessResult, escape_xml_text/escape_json/decode_entities/unescape_json, stream_json_pretty/stream_xml_pretty/write_temp, process_file/process_large_file/save_text_file; `pub(crate) mod format; pub(crate) mod xml; use xml::*; #[cfg(test)] pub(crate) mod processortests;`
+    │   ├── format.rs                     # core (~295): JsonLayout + format_json_tolerant/parse_json_value/split_json_junk/with_json_junk/json_shape_score/json_tolerant_candidate/serialize_json_value/json_unescape_candidates/format_json_content
+    │   ├── xml.rs                        # core (~548): XmlToken/XmlNode enums+structs, tokenize_xml/read_tag/markup_token/build_tolerant_tree/serialize_virtual/format_xml_tolerant/format_xml_content/escape_content/process_content + general_ref_text
+    │   └── processortests.rs             # #[cfg(test)] zone moved out of processor.rs (16 #[test]); `use super::*;` + direct `use super::format::{...}` / `use super::xml::{...}` for the test-only names
+    ├── share/                            # share interfaces, deep link, upload/viewer commands, server state (split of the 941-line share.rs)
+    │   ├── mod.rs                        # core (~451): Retention/DeepLinkTarget/ShareServerState/ShareStore types + cmd_* wrappers, `pub(crate) mod links; #[cfg(test)] pub(crate) mod sharetests;`
+    │   ├── links.rs                      # core (~323): is_lan_ipv4/normalize_server/normalize_id/build_deep_link/parse_deep_link/language_for/viewer_response/list_network_interfaces + sanitize/filename/content_type/validate/upload_result/store_upload/focus_main_window/handle_deep_link_urls/install_deep_link_handler (pub(crate)); lib-visible names re-exported from mod.rs, test-only names imported directly in sharetests.rs
+    │   └── sharetests.rs                 # #[cfg(test)] zone moved out of share.rs (11 #[test])
     ├── rest/                             # REST projects/requests persistence, multipart encoding, execution, cancellation
     │   ├── mod.rs                        # core (~491): Rest* structs, DEFAULT_USER_AGENT, cmd_* wrappers (Tauri __cmd__ artifacts live here), pub(crate) use leaves
     │   ├── body.rs                       # multipart body encode + dump
