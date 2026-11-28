@@ -1,5 +1,7 @@
 import { getSetting, invokeCommand, isTauriRuntime, setSetting } from './db';
-import type { RestProperty } from '$lib/utils/rest';
+import {
+		type RestProperty,
+	} from '$lib/utils/http/types';
 import type { SoapVersion } from '$lib/utils/wsdl';
 
 export type { RestProperty, SoapVersion };

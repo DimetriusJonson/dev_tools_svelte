@@ -1,26 +1,34 @@
 import { getSetting, invokeCommand, isTauriRuntime, setSetting } from './db';
 import { sharedFileName } from './files';
 import {
-	buildMultipartFormData,
-	buildRawRequestPreview,
-	defaultContentType,
-	detectLanguageFromContentType,
-	detectLanguageFromHeaders,
-	filenameFromDisposition,
-	isAttachmentDisposition,
-	multipartBoundary,
-	normalizeMultipartTab,
-	normalizeRequestTab,
-	normalizeResponseTab,
-	resolveRequestBody,
-	type MultipartTab,
-	type RequestTab,
-	type ResponseTab,
-	type BodyType,
-	type MultipartPreviewOptions,
-	type RestFileRow,
-	type RestProperty
-} from '$lib/utils/rest';
+		defaultContentType,
+		detectLanguageFromContentType,
+		detectLanguageFromHeaders,
+		multipartBoundary,
+	} from '$lib/utils/http/content-type';
+import {
+		filenameFromDisposition,
+		isAttachmentDisposition,
+	} from '$lib/utils/http/headers';
+import {
+		buildMultipartFormData,
+	} from '$lib/utils/http/multipart';
+import {
+		buildRawRequestPreview,
+		resolveRequestBody,
+	} from '$lib/utils/http/raw-dump';
+import {
+		normalizeMultipartTab,
+		normalizeRequestTab,
+		normalizeResponseTab,
+		type MultipartTab,
+		type RequestTab,
+		type ResponseTab,
+		type BodyType,
+		type MultipartPreviewOptions,
+		type RestFileRow,
+		type RestProperty,
+	} from '$lib/utils/http/types';
 
 export type { BodyType, MultipartTab, RestFileRow, RestProperty, RequestTab, ResponseTab };
 

@@ -1,12 +1,14 @@
 import type { Translate } from '$lib/stores/i18n';
 import {
-	validatePropertyField,
-	validateRowName,
-	type PropertyKind,
-	type RestProperty,
-	type ValidationIssue,
-	type ValidationKind
-} from './rest';
+		type PropertyKind,
+		type RestProperty,
+		type ValidationIssue,
+		type ValidationKind,
+	} from './http/types';
+import {
+		validatePropertyField,
+		validateRowName,
+	} from './validation/rules';
 
 /**
  * The i18n key of every validation reason. Both request editors — Rest client and

@@ -1,53 +1,71 @@
 import { describe, expect, it } from 'vitest';
 import {
-	buildCookieHeader,
-	buildCurl,
-	buildMultipartFormData,
-	buildMultipartPreview,
-	buildQuery,
-	buildRawRequestPreview,
-	buildRawResponse,
-	byteLength,
-	describeCharacter,
-	detectLanguageFromContentType,
-	detectLanguageFromHeaders,
-	filenameFromDisposition,
-	isAttachmentDisposition,
-	encodeForm,
-	formatRestSize,
-	formatRestTime,
-	parseCookies,
-	parseCurl,
-	parseForm,
-	parseQuery,
-	resolveRequestBody,
-	setCookieRows,
-	updateUrlQuery,
-	validateCookieName,
-	validateCookieValue,
-	validateFileRow,
-	validateHeaderName,
-	validateHeaderValue,
-	validateProperties,
-	validatePropertyField,
-	validateQueryUrl,
-	validateRequest,
-	validateRowName,
-	validateFileRows,
-	basenameOf,
-	contentTypeForFilename,
-	MULTIPART_BOUNDARY_PLACEHOLDER,
-	defaultContentType,
-	getHeader,
-	bodyTypeFromContentType,
-	multipartBoundary,
-	MULTIPART_TABS,
-	normalizeMultipartTab,
-	normalizeRequestTab,
-	normalizeResponseTab,
-	REQUEST_TABS,
-	RESPONSE_TABS
-} from './rest';
+		buildCurl,
+	} from './curl/build';
+import {
+		parseCurl,
+	} from './curl/parse';
+import {
+		detectLanguageFromContentType,
+		detectLanguageFromHeaders,
+		basenameOf,
+		contentTypeForFilename,
+		MULTIPART_BOUNDARY_PLACEHOLDER,
+		defaultContentType,
+		bodyTypeFromContentType,
+		multipartBoundary,
+	} from './http/content-type';
+import {
+		buildCookieHeader,
+		parseCookies,
+		setCookieRows,
+	} from './http/cookies';
+import {
+		filenameFromDisposition,
+		isAttachmentDisposition,
+		getHeader,
+	} from './http/headers';
+import {
+		buildMultipartFormData,
+		buildMultipartPreview,
+	} from './http/multipart';
+import {
+		buildQuery,
+		encodeForm,
+		parseForm,
+		parseQuery,
+		updateUrlQuery,
+	} from './http/query';
+import {
+		buildRawRequestPreview,
+		buildRawResponse,
+		byteLength,
+		formatRestSize,
+		formatRestTime,
+		resolveRequestBody,
+	} from './http/raw-dump';
+import {
+		MULTIPART_TABS,
+		normalizeMultipartTab,
+		normalizeRequestTab,
+		normalizeResponseTab,
+		REQUEST_TABS,
+		RESPONSE_TABS,
+	} from './http/types';
+import {
+		describeCharacter,
+		validateCookieName,
+		validateCookieValue,
+		validateFileRow,
+		validateHeaderName,
+		validateHeaderValue,
+		validateProperties,
+		validatePropertyField,
+		validateQueryUrl,
+		validateRequest,
+		validateRowName,
+		validateFileRows,
+	} from './validation/rules';
 
 describe('open tab codes', () => {
 	it('accepts every code the panel renders, in any capitalization', () => {

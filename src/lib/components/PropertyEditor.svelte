@@ -1,6 +1,8 @@
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
-	import type { RestProperty } from '$lib/utils/rest';
+import {
+		type RestProperty,
+	} from '$lib/utils/http/types';
 
 	let {
 		rows = [],

@@ -1,7 +1,9 @@
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
 	import { pickPartFile } from '$lib/services/files';
-	import type { RestFileRow } from '$lib/utils/rest';
+import {
+		type RestFileRow,
+	} from '$lib/utils/http/types';
 
 	let {
 		rows = [],

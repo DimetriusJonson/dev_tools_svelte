@@ -1,5 +1,12 @@
 import type { Translate } from '$lib/stores/i18n';
-import { decodeQueryPart, parseQuery, splitFragment, type RestProperty } from './rest';
+import {
+		decodeQueryPart,
+		parseQuery,
+		splitFragment,
+	} from './http/query';
+import {
+		type RestProperty,
+	} from './http/types';
 
 
 export const VAR_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;

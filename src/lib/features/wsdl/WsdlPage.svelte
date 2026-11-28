@@ -43,20 +43,30 @@
 		type WsdlOperationDetail,
 		type WsdlProject
 	} from '$lib/services/wsdl';
-	import {
-		byteLength,
+import {
 		buildCurl,
-		buildRawResponse,
+	} from '$lib/utils/curl/build';
+import {
 		detectLanguageFromHeaders,
+	} from '$lib/utils/http/content-type';
+import {
 		filenameFromDisposition,
-		formatRestSize,
-		formatRestTime,
 		getHeader,
 		isAttachmentDisposition,
-		validateProperties,
+	} from '$lib/utils/http/headers';
+import {
+		byteLength,
+		buildRawResponse,
+		formatRestSize,
+		formatRestTime,
+	} from '$lib/utils/http/raw-dump';
+import {
 		type CurlShell,
-		type RestProperty
-	} from '$lib/utils/rest';
+		type RestProperty,
+	} from '$lib/utils/http/types';
+import {
+		validateProperties,
+	} from '$lib/utils/validation/rules';
 	import {
 		blockedMessage,
 		propertyFieldHint,

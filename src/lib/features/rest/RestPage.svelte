@@ -39,38 +39,54 @@
 		type RestResponse,
 		type ResponseTab
 	} from '$lib/services/rest';
-	import {
+import {
 		buildCurl,
+	} from '$lib/utils/curl/build';
+import {
+		parseCurl,
+	} from '$lib/utils/curl/parse';
+import {
+		detectLanguageFromHeaders,
+		multipartBoundary,
+	} from '$lib/utils/http/content-type';
+import {
+		parseCookies,
+		setCookieRows,
+	} from '$lib/utils/http/cookies';
+import {
+		filenameFromDisposition,
+		getHeader,
+		isAttachmentDisposition,
+	} from '$lib/utils/http/headers';
+import {
+		parseQuery,
+		updateUrlQuery,
+	} from '$lib/utils/http/query';
+import {
 		buildRawRequestPreview,
 		buildRawResponse,
 		byteLength,
-		detectLanguageFromHeaders,
-		filenameFromDisposition,
 		formatRestSize,
 		formatRestTime,
-		getHeader,
-		isAttachmentDisposition,
-		MULTIPART_TABS,
-		multipartBoundary,
-		parseCookies,
-		parseCurl,
-		parseQuery,
 		resolveRequestBody,
-		setCookieRows,
-		updateUrlQuery,
+	} from '$lib/utils/http/raw-dump';
+import {
+		MULTIPART_TABS,
+		type CurlShell,
+		type PropertyKind,
+		type RequestValidationSource,
+		type RestFileRow,
+		type RestProperty,
+		type ValidationIssue,
+	} from '$lib/utils/http/types';
+import {
 		validateFileRow,
 		validateFileRows,
 		validateProperties,
 		validateQueryUrl,
 		validateRequest,
 		validateRowName,
-		type CurlShell,
-		type PropertyKind,
-		type RequestValidationSource,
-		type RestFileRow,
-		type RestProperty,
-		type ValidationIssue
-	} from '$lib/utils/rest';
+	} from '$lib/utils/validation/rules';
 	import {
 		blockedMessage,
 		propertyFieldHint,

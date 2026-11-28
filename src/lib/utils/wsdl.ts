@@ -1,4 +1,14 @@
-import { buildCurl, buildRawRequestPreview, buildRawResponse, type CurlShell, type RestProperty } from './rest';
+import {
+		buildCurl,
+	} from './curl/build';
+import {
+		buildRawRequestPreview,
+		buildRawResponse,
+	} from './http/raw-dump';
+import {
+		type CurlShell,
+		type RestProperty,
+	} from './http/types';
 import { formatContent } from './formatters';
 import { containsTemplate, substituteText, substituteUrl, type TemplateSource, type VarValues } from './vars';
 

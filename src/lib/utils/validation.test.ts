@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { get } from 'svelte/store';
 import { t } from '$lib/stores/i18n';
-import { validateCookieValue, validateHeaderName } from './rest';
+import {
+		validateCookieValue,
+		validateHeaderName,
+	} from './validation/rules';
 import { blockedMessage, propertyFieldHint, validationMessage, VALIDATION_KEYS } from './validation';
 
 // `$t` is the locale store's translate function; tests read it once per case.

@@ -14,7 +14,12 @@ import {
 	describeErrorText,
 	describeWarningText,
 } from './wsdl';
-import { buildCurl, type CurlShell } from './rest';
+import {
+		buildCurl,
+	} from './curl/build';
+import {
+		type CurlShell,
+	} from './http/types';
 import {
 	buildEnvelope,
 	buildSoapRawRequest,
