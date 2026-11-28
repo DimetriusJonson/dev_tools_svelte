@@ -898,10 +898,32 @@ Feature mapping template:
 `src/lib/test-setup.ts` → `src/test/setup.ts` (+ `setup.test.ts`).
 `src/app.d.ts` — глобальные типы (`Window.__TAURI_INTERNALS__`).
 
-Rust: `cargo fmt` применён ко всему дереву (`reorder_imports`, width 100); `cargo fmt --check`
-включается в preflight. Доменное разбиение `rest.rs`/`vars.rs`/`share.rs`/`processor.rs`/`db.rs`,
-перенос `cmd_*` в `commands/` и вычищение `utils/rest.ts` на домены — отдельным проходом (ДОП: не
-сделано в этом коммите; миграции схемы не выполнялись).
+Rust: `cargo fmt` применён ко всему дереву (`reorder_imports`, width 100) и `cargo fmt --check`
+чист; в preflight gate `release.yml` fmt/clippy **не** включены (фаза 6, отдельный проход) —
+сейчас preflight: frontend tests, `svelte-check`, `cargo test`, version parity, tag==version, key.
+`cargo clippy` baseline после сплита ~9 lib / ~11 tests warnings (не гейт; 122 до сплита).
+Фаза 5 сделана: `rest.rs` (3395 строк) → `rest/{url,subst,body,tabs,prepare,db,content}.rs`
+(листья без тестов, url 52 … content 383) + `rest/mod.rs` core (~491: struct'ы RestProperty/RestFileRow/
+RestProject/RestRequest*/RestResponse/CancelRegistry, DEFAULT_USER_AGENT, cmd_* врапперы —
+`__cmd__*` артефакты таури-макроса живут в модуле `generate_handler!`, поэтому врапперы остаются в
+core с исходной pub-видимостью; `pub(crate) use` реэкспортирует листья) + три `#[cfg(test)]` листа
+`rest/{dbtests,resttests,httptests}.rs` (43 `#[test]` зоны: 13/13/17; каждый лист несёт набор
+хелперов зоны — memory_db/property/file_row/row_counts/simple_draft/plain_values/values_with_a_secret/
+prepare_headers_adds_the_default_headers_and_the_dump_keeps_them — ровно один раз; неиспользуемые
+копии вычищены, бюджеты 503/563/435, все ≤700). `pub(crate)` поля структур продвинуты там, где сплит
+демотировал видимость (PreparedCall.body/headers/method/url). `db.rs` `..Default::default()` needless
+update убран, `mod.rs` fold→`.any()`, too_many_arguments allow на двух cmd_ врапперах, xsd.rs
+markup `#[allow(dead_code)]`, `#![allow(unused_imports)]` в mod.rs core use-блоке (тесты ходят через
+`use super::*`). `cargo clippy --fix --lib` прошёлся по share.rs/vars.rs/wsdl/{store,xsd}.rs (автофиксы).
+Гейты фазы 5: cargo build 0, cargo test 211 passed (baseline 211), cargo fmt --check clean,
+npm run check 0/0, npm run test 401, npm run build ok.
+Фаза 5 НЕ трогала: `src-tauri/src/vars.rs` (crate-level; **отдельный `mod vars` лист не заводить —
+конфликт имён E0255 с crate-level `vars.rs`; subst-логика живёт в `rest/subst.rs`, crate::vars
+импорты в листьях остаются**), `share.rs` (940), `processor.rs` (1321), `wsdl/xsd.rs` (2308),
+`wsdl/store.rs` (1607), `db.rs` (375 — в бюджете), перенос `cmd_*` в `src-tauri/src/commands/`
+(список `generate_handler!` lib.rs 138-145 правится move-only), вычищение `utils/rest.ts` (13-строчный
+shim после `d2f7f8b` остаётся до выноса потребителей). Всё это — фаза 7, отдельным проходом;
+миграции схемы не выполнялись.
 
 Документация: `doc/` → `docs/` (`features/`, `assets/screenshots/`, `adr/0001-feature-first.md`,
 `README.md`-индекс). `AGENTS.md` остаётся инженерным контрактом, `README.md` — продуктовым.
