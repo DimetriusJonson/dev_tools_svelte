@@ -175,14 +175,15 @@ src-tauri/
     │   ├── subst.rs                      # {{ name }} substitution + masked/mirror helpers (rest-side; crate-level vars.rs stays crate-level, no `mod vars` leaf — E0255)
     │   ├── tabs.rs                       # request/multipart/response tab codes + normalizers
     │   └── url.rs                        # normalize_rest_url, query/cookie builders, RFC validation
-    ├── commands/                       # phase 7e: Tauri cmd_* wrappers (rest surface), move-only out of rest/mod.rs core
-    │   ├── mod.rs                        # `pub(crate) mod rest;`
-    │   └── rest.rs                       # 15 cmd_* wrappers (pub(crate), CancelRegistry begin/clear/cancel promoted pub(crate)); generate_handler! paths in lib.rs read commands::rest::cmd_*
+    ├── commands/                       # phase 7e+7g: Tauri cmd_* wrappers, move-only out of the two cores
+    │   ├── mod.rs                        # `pub(crate) mod rest; pub(crate) mod wsdl;`
+    │   ├── rest.rs                       # 15 REST cmd_* wrappers (pub(crate), CancelRegistry begin/clear/cancel promoted pub(crate)); generate_handler! paths in lib.rs read commands::rest::cmd_*
+    │   └── wsdl.rs                       # 12 WSDL cmd_* wrappers (pub(crate), phase 7g move-only out of wsdl/mod.rs core); WsdlFetchState::cancel/queue_cancellation promoted pub(crate); generate_handler! paths in lib.rs read commands::wsdl::cmd_*
     ├── share.rs                          # interfaces, deep link, upload/viewer commands, server state
     ├── vars.rs                           # global-variable CRUD, keyring secret store, `{{ name }}` scanner and substitution
     ├── update.rs                         # restart_app command used outside Windows after an update installs
     ├── wsdl/
-    │   ├── mod.rs                        # WSDL models/constants + the 12 `cmd_*` Tauri command wrappers
+    │   ├── mod.rs                        # WSDL models/constants + WsdlFetchState (cmd_* wrappers moved to commands/wsdl.rs in phase 7g); `pub(crate) mod store;`
     │   ├── parser.rs                     # WSDL 1.1 `XmlDom` arena, `parse_wsdl`, `fetch_wsdl`
     │   ├── xsd/
 │   │   └── mod.rs                      # XSD index + template generator — hybrid (phase 7d-xsd DONE by user choice «гибрид»): core (1367 rows, uncut) + `#[cfg(test)] pub(crate) mod zone_tests { … }` holding the verbatim 939-row test zone (no leaf split, no visibility promotions, no reexports — zone 1:1 as in xsd.rs; super::* keeps parent-private names visible), whole file 2309 = documented budget exception (pattern vars.rs 1374; release.yml enforces fmt/clippy/test, not wc -l)
@@ -953,8 +954,9 @@ xsd.rs markup `#[allow(dead_code)]`, `#![allow(unused_imports)]` в mod.rs core 
 (список `generate_handler!` lib.rs 138-145 правится move-only)
 
 Гейты (после дедупа фазы 6): cargo fmt --check clean, cargo clippy lib 0 / tests 0, cargo test 210, npm check 0/0, npm test 401, npm build ok.
-Фаза 7e (move-only, коммит фазы 7e): 15 `cmd_*` врапперов REST вынесены из `rest/mod.rs` (core ~491→~205) в `src-tauri/src/commands/{mod.rs,rest.rs}` (pub(crate), `pub(crate) mod commands;` в lib.rs, пути `generate_handler!` `rest::cmd_*` → `commands::rest::cmd_*`); зона унесена вместе со своим use-head + добавлен `use crate::rest::*;` (pub(crate)-имена не поднимаются glob'ом кросс-модульно — без него E0425 на RestProperty/RestRequest/…); `CancelRegistry::{begin,clear,cancel}` продвинуты pub(crate) (E0624 из commands/rest.rs). Проверено: resttests/httptests/dbtests не ссылаются на cmd_* напрямую; wsdl/mod.rs cmd_* НЕ тронуты (своя подфаза позже). Гейты: fmt clean, cargo build 0, cargo clippy lib 0 / tests 0, cargo test 210, npm test 401, check 0/0, build ok.
+Фаза 7e (move-only, коммит фазы 7e): 15 `cmd_*` врапперов REST вынесены из `rest/mod.rs` (core ~491→~205) в `src-tauri/src/commands/{mod.rs,rest.rs}` (pub(crate), `pub(crate) mod commands;` в lib.rs, пути `generate_handler!` `rest::cmd_*` → `commands::rest::cmd_*`); зона унесена вместе со своим use-head + добавлен `use crate::rest::*;` (pub(crate)-имена не поднимаются glob'ом кросс-модульно — без него E0425 на RestProperty/RestRequest/…); `CancelRegistry::{begin,clear,cancel}` продвинуты pub(crate) (E0624 из commands/rest.rs). Проверено: resttests/httptests/dbtests не ссылаются на cmd_* напрямую; wsdl/mod.rs cmd_* вынесены в commands/wsdl.rs (фаза 7g, move-only). Гейты: fmt clean, cargo build 0, cargo clippy lib 0 / tests 0, cargo test 210, npm test 401, check 0/0, build ok.
 Фаза 7f (сделана): 13-строчный shim `src/lib/utils/rest.ts` удалён, 12 потребителей перенесены на доменные пути (см. §10 7f-строку); гейты зелёные (npm check 0/0, npm test 401, npm build, cargo fmt/clippy 0, cargo test 210).
+Фаза 7g (сделана, move-only): 12 `cmd_*` WSDL-врапперов вынесены из `wsdl/mod.rs` (core 313→207) в `src-tauri/src/commands/wsdl.rs` (pub(crate), `pub(crate) mod wsdl;` в commands/mod.rs, пути `generate_handler!` `wsdl::cmd_*` → `commands::wsdl::cmd_*` в lib.rs, `mod store` продвинут `pub(crate)` для `use crate::wsdl::store;` вызовов, `WsdlFetchState::{cancel,queue_cancellation}` продвинуты pub(crate) (E0624)); wsdl/storetests.rs на cmd_* не ссылается; гейты зелёные (cargo fmt --check clean, cargo build 0, cargo clippy lib 0 / tests 0, cargo test 210).
 Всё это — фаза 7, отдельным проходом; миграции схемы не выполнялись.
 
 Документация: `doc/` → `docs/` (`features/`, `assets/screenshots/`, `adr/0001-feature-first.md`,

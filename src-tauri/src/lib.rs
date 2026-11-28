@@ -157,18 +157,18 @@ pub fn run() {
             vars::cmd_delete_global_var,
             vars::cmd_reveal_global_var,
             update::restart_app,
-            wsdl::cmd_list_wsdl_projects,
-            wsdl::cmd_create_wsdl_project,
-            wsdl::cmd_rename_wsdl_project,
-            wsdl::cmd_delete_wsdl_project,
-            wsdl::cmd_list_wsdl_files,
-            wsdl::cmd_import_wsdl,
-            wsdl::cmd_delete_wsdl_file,
-            wsdl::cmd_get_wsdl_operation,
-            wsdl::cmd_save_wsdl_operation_state,
-            wsdl::cmd_save_wsdl_response,
-            wsdl::cmd_clear_wsdl_response,
-            wsdl::cmd_cancel_wsdl_fetch
+            commands::wsdl::cmd_list_wsdl_projects,
+            commands::wsdl::cmd_create_wsdl_project,
+            commands::wsdl::cmd_rename_wsdl_project,
+            commands::wsdl::cmd_delete_wsdl_project,
+            commands::wsdl::cmd_list_wsdl_files,
+            commands::wsdl::cmd_import_wsdl,
+            commands::wsdl::cmd_delete_wsdl_file,
+            commands::wsdl::cmd_get_wsdl_operation,
+            commands::wsdl::cmd_save_wsdl_operation_state,
+            commands::wsdl::cmd_save_wsdl_response,
+            commands::wsdl::cmd_clear_wsdl_response,
+            commands::wsdl::cmd_cancel_wsdl_fetch
         ])
         .build(tauri::generate_context!())
         .expect("error while building the Tauri application")
