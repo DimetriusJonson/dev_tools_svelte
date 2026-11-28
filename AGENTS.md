@@ -164,7 +164,7 @@ src-tauri/
     │   ├── links.rs                      # core (~323): is_lan_ipv4/normalize_server/normalize_id/build_deep_link/parse_deep_link/language_for/viewer_response/list_network_interfaces + sanitize/filename/content_type/validate/upload_result/store_upload/focus_main_window/handle_deep_link_urls/install_deep_link_handler (pub(crate)); lib-visible names re-exported from mod.rs, test-only names imported directly in sharetests.rs
     │   └── sharetests.rs                 # #[cfg(test)] zone moved out of share.rs (11 #[test])
     ├── rest/                             # REST projects/requests persistence, multipart encoding, execution, cancellation
-    │   ├── mod.rs                        # core (~491): Rest* structs, DEFAULT_USER_AGENT, cmd_* wrappers (Tauri __cmd__ artifacts live here), pub(crate) use leaves
+    │   ├── mod.rs                        # core (~205 after phase 7e): Rest* structs, DEFAULT_USER_AGENT, pub(crate) use leaves; cmd_* wrappers moved to commands/rest.rs
     │   ├── body.rs                       # multipart body encode + dump
     │   ├── content.rs                    # body/content-type resolution, language detection
     │   ├── db.rs                         # SQLite CRUD for rest_projects/requests/* tables
@@ -175,6 +175,9 @@ src-tauri/
     │   ├── subst.rs                      # {{ name }} substitution + masked/mirror helpers (rest-side; crate-level vars.rs stays crate-level, no `mod vars` leaf — E0255)
     │   ├── tabs.rs                       # request/multipart/response tab codes + normalizers
     │   └── url.rs                        # normalize_rest_url, query/cookie builders, RFC validation
+    ├── commands/                       # phase 7e: Tauri cmd_* wrappers (rest surface), move-only out of rest/mod.rs core
+    │   ├── mod.rs                        # `pub(crate) mod rest;`
+    │   └── rest.rs                       # 15 cmd_* wrappers (pub(crate), CancelRegistry begin/clear/cancel promoted pub(crate)); generate_handler! paths in lib.rs read commands::rest::cmd_*
     ├── share.rs                          # interfaces, deep link, upload/viewer commands, server state
     ├── vars.rs                           # global-variable CRUD, keyring secret store, `{{ name }}` scanner and substitution
     ├── update.rs                         # restart_app command used outside Windows after an update installs
@@ -960,10 +963,10 @@ npm run check 0/0, npm run test 401, npm run build ok.
 Фаза 5 НЕ трогала: `src-tauri/src/vars.rs` (crate-level; **отдельный `mod vars` лист не заводить —
 конфликт имён E0255 с crate-level `vars.rs`; subst-логика живёт в `rest/subst.rs`, crate::vars
 импорты в листьях остаются**), `share.rs` (940), `processor.rs` (1321), `wsdl/xsd/mod.rs` (2309, осознанное исключение бюджета фазы 7d-xsd — core 1367 + cfg тест zone_tests verbatim 939, решение «гибрид»: гейты fmt/clippy lib 0 / clippy tests 0 / cargo test 210 / npm 401 / check 0-0 / build ok),
-`wsdl/store.rs` (1607), `db.rs` (375 — в бюджете), перенос `cmd_*` в `src-tauri/src/commands/`
-(список `generate_handler!` lib.rs 138-145 правится move-only), вычищение `utils/rest.ts` (13-строчный
-shim после `d2f7f8b` остаётся до выноса потребителей). Всё это — фаза 7, отдельным проходом;
-миграции схемы не выполнялись.
+`wsdl/store.rs` (1607), `db.rs` (375 — в бюджете).
+Фаза 7e (move-only, коммит фазы 7e): 15 `cmd_*` врапперов REST вынесены из `rest/mod.rs` (core ~491→~205) в `src-tauri/src/commands/{mod.rs,rest.rs}` (pub(crate), `pub(crate) mod commands;` в lib.rs, пути `generate_handler!` `rest::cmd_*` → `commands::rest::cmd_*`); зона унесена вместе со своим use-head + добавлен `use crate::rest::*;` (pub(crate)-имена не поднимаются glob'ом кросс-модульно — без него E0425 на RestProperty/RestRequest/…); `CancelRegistry::{begin,clear,cancel}` продвинуты pub(crate) (E0624 из commands/rest.rs). Проверено: resttests/httptests/dbtests не ссылаются на cmd_* напрямую; wsdl/mod.rs cmd_* НЕ тронуты (своя подфаза позже). Гейты: fmt clean, cargo build 0, cargo clippy lib 0 / tests 0, cargo test 210, npm test 401, check 0/0, build ok.
+Фаза 7f (pending): удалить 13-строчный shim `src/lib/utils/rest.ts` после миграции его потребителей (`$lib/utils/rest` → `$lib/utils/http/*`, `$lib/utils/curl/*`); потребители: features/{wsdl,rest}/*Page.svelte, components/{PropertyEditor,PropertyFilesEditor}.svelte, services/{rest,wsdl}.ts, utils/vars.test.ts.
+Всё это — фаза 7, отдельным проходом; миграции схемы не выполнялись.
 
 Документация: `doc/` → `docs/` (`features/`, `assets/screenshots/`, `adr/0001-feature-first.md`,
 `README.md`-индекс). `AGENTS.md` остаётся инженерным контрактом, `README.md` — продуктовым.
