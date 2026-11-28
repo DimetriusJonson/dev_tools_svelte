@@ -1,5 +1,5 @@
 import { get } from 'svelte/store';
-import { isTauriRuntime } from '$lib/services/db';
+import { isTauriRuntime } from './runtime';
 import { t } from '$lib/stores/i18n';
 import { notify } from '$lib/stores/toast';
 

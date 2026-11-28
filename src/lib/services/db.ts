@@ -25,14 +25,8 @@ export interface ProcessFileResult {
 const EDITOR_PREFIX = 'devtools.editor.';
 const SETTING_PREFIX = 'devtools.setting.';
 
-export function isTauriRuntime(): boolean {
-	return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-}
-
-export async function invokeCommand<T>(command: string, args?: Record<string, unknown>): Promise<T> {
-	const { invoke } = await import('@tauri-apps/api/core');
-	return invoke<T>(command, args);
-}
+import { invokeCommand, isTauriRuntime } from './ipc';
+export { isTauriRuntime, invokeCommand };
 
 function readLocal<T>(key: string): T | null {
 	if (typeof window === 'undefined') return null;
