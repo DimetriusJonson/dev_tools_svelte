@@ -940,7 +940,7 @@ core с исходной pub-видимостью; `pub(crate) use` реэксп
 `rest/{dbtests,resttests,httptests}.rs` (42 `#[test]`: 13/13/16; каждый лист несёт набор
 хелперов зоны — memory_db/property/file_row/row_counts/simple_draft/plain_values/values_with_a_secret/
 prepare_headers_adds_the_default_headers_and_the_dump_keeps_them — ровно один раз; неиспользуемые
-копии вычищены, бюджеты 503/564/435, все ≤700). `pub(crate)` поля структур продвинуты там, где сплит
+копии вычищены, бюджеты 503/563/435, все ≤700). `pub(crate)` поля структур продвинуты там, где сплит
 демотировал видимость (PreparedCall.body/headers/method/url). `db.rs` `..Default::default()` needless
 update убран, `mod.rs` fold→`.any()`, too_many_arguments allow на двух cmd_ врапперах и load_request_values,
 xsd.rs markup `#[allow(dead_code)]`, `#![allow(unused_imports)]` в mod.rs core use-блоке, `cargo clippy --fix`
@@ -950,19 +950,9 @@ xsd.rs markup `#[allow(dead_code)]`, `#![allow(unused_imports)]` в mod.rs core 
 конфликт имён E0255 с crate-level `vars.rs`; subst-логика живёт в `rest/subst.rs`, crate::vars
 импорты в листьях остаются**), `share.rs` (940), `processor.rs` (1321), `wsdl/xsd/mod.rs` (2309, осознанное исключение бюджета фазы 7d-xsd — core 1367 + cfg тест zone_tests verbatim 939, решение «гибрид»: гейты fmt/clippy lib 0 / clippy tests 0 / cargo test 210 / npm 401 / check 0-0 / build ok),
 `wsdl/store.rs` (1607), `db.rs` (375 — в бюджете), перенос `cmd_*` в `src-tauri/src/commands/`
-(список `generate_handler!` lib.rs 138-145 правится move-only), вычищение `utils/rest.ts` — фаза 7f (move-only, коммит фазы 7f): 13-строчный shim удалён; 12 потребителей (`utils/{validation,validation.test,vars,wsdl,wsdl.test,rest.test}.ts`, `components/{PropertyEditor,PropertyFilesEditor}.svelte`, `services/{rest,wsdl}.ts`, `features/{wsdl,rest}/*Page.svelte`) импортируют доменные пути `$lib/utils/{http,curl,validation}/*`, `utils/validation`, `utils/vars`, `utils/wsdl` напрямую; `services/rest.test.ts::'./rest'` резолвится в `services/rest.ts` (не shim) и не трогался. Гейты: npm check 0/0, npm test 401, npm build ok, cargo fmt clean, clippy lib/tests 0, cargo test 210.
-миграции схемы не выполнялись.
-копии вычищены, бюджеты 503/563/435, все ≤700). `pub(crate)` поля структур продвинуты там, где сплит
-демотировал видимость (PreparedCall.body/headers/method/url). `db.rs` `..Default::default()` needless
-update убран, `mod.rs` fold→`.any()`, too_many_arguments allow на двух cmd_ врапперах, xsd.rs
-markup `#[allow(dead_code)]`, `#![allow(unused_imports)]` в mod.rs core use-блоке (тесты ходят через
-`use super::*`). `cargo clippy --fix --lib` прошёлся по share.rs/vars.rs/wsdl/{store,xsd}.rs (автофиксы).
-Гейты фазы 5: cargo build 0, cargo test 211 passed (baseline 211), cargo fmt --check clean,
-npm run check 0/0, npm run test 401, npm run build ok.
-Фаза 5 НЕ трогала: `src-tauri/src/vars.rs` (crate-level; **отдельный `mod vars` лист не заводить —
-конфликт имён E0255 с crate-level `vars.rs`; subst-логика живёт в `rest/subst.rs`, crate::vars
-импорты в листьях остаются**), `share.rs` (940), `processor.rs` (1321), `wsdl/xsd/mod.rs` (2309, осознанное исключение бюджета фазы 7d-xsd — core 1367 + cfg тест zone_tests verbatim 939, решение «гибрид»: гейты fmt/clippy lib 0 / clippy tests 0 / cargo test 210 / npm 401 / check 0-0 / build ok),
-`wsdl/store.rs` (1607), `db.rs` (375 — в бюджете).
+(список `generate_handler!` lib.rs 138-145 правится move-only)
+
+Гейты (после дедупа фазы 6): cargo fmt --check clean, cargo clippy lib 0 / tests 0, cargo test 210, npm check 0/0, npm test 401, npm build ok.
 Фаза 7e (move-only, коммит фазы 7e): 15 `cmd_*` врапперов REST вынесены из `rest/mod.rs` (core ~491→~205) в `src-tauri/src/commands/{mod.rs,rest.rs}` (pub(crate), `pub(crate) mod commands;` в lib.rs, пути `generate_handler!` `rest::cmd_*` → `commands::rest::cmd_*`); зона унесена вместе со своим use-head + добавлен `use crate::rest::*;` (pub(crate)-имена не поднимаются glob'ом кросс-модульно — без него E0425 на RestProperty/RestRequest/…); `CancelRegistry::{begin,clear,cancel}` продвинуты pub(crate) (E0624 из commands/rest.rs). Проверено: resttests/httptests/dbtests не ссылаются на cmd_* напрямую; wsdl/mod.rs cmd_* НЕ тронуты (своя подфаза позже). Гейты: fmt clean, cargo build 0, cargo clippy lib 0 / tests 0, cargo test 210, npm test 401, check 0/0, build ok.
 Фаза 7f (сделана): 13-строчный shim `src/lib/utils/rest.ts` удалён, 12 потребителей перенесены на доменные пути (см. §10 7f-строку); гейты зелёные (npm check 0/0, npm test 401, npm build, cargo fmt/clippy 0, cargo test 210).
 Всё это — фаза 7, отдельным проходом; миграции схемы не выполнялись.
