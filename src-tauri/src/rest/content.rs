@@ -224,8 +224,8 @@ pub(crate) fn content_type_for_path(path: &Path) -> String {
 
 /// Last segment of a POSIX or Windows path.
 pub(crate) fn filename_of(path: &str) -> String {
-    let trimmed = path.trim_end_matches(|char| char == '/' || char == '\\');
-    match trimmed.rfind(|char| char == '/' || char == '\\') {
+    let trimmed = path.trim_end_matches(['/', '\\']);
+    match trimmed.rfind(['/', '\\']) {
         Some(index) => trimmed[index + 1..].to_string(),
         None => trimmed.to_string(),
     }
@@ -345,7 +345,7 @@ pub(crate) fn describe_control_character(character: char) -> String {
     match character {
         '\r' => "␍".to_string(),
         '\n' => "␊".to_string(),
-        other => format!("U+{:04X}", character as u32),
+        _other => format!("U+{:04X}", character as u32),
     }
 }
 

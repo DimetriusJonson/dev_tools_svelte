@@ -81,10 +81,15 @@ jobs:
           npm run test
           npm run check
 
-      - name: Rust tests
-        # `cargo fmt --check` is deliberately not a release gate: the tree is not
-        # rustfmt-clean yet, and a style diff must not block a signed release.
-        run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Rust checks
+        # fmt and clippy are gates since the tree was formatted and clippy-cleaned
+        # in the phase-5/6 split (src-tauri/src/rest leaves, mod.rs core, share/vars
+        # and wsdl leaves); `cargo fmt --check` and `cargo clippy -- -D warnings`
+        # must stay green here or the release is blocked deliberately.
+        run: |
+          cargo fmt --check --manifest-path src-tauri/Cargo.toml
+          cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+          cargo test --manifest-path src-tauri/Cargo.toml
 
       - name: One version everywhere
         run: |

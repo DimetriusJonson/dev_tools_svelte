@@ -346,7 +346,6 @@ fn a_template_in_a_query_name_loads_no_values_and_is_refused() {
 }
 
 #[test]
-#[test]
 fn form_encode_keeps_name_only_rows_and_drops_blank_name_rows() {
     // A row with a name but an empty value is sent as `name=`; a row with a value but
     // no name is dropped, exactly like the browser's `URLSearchParams` mirror and the

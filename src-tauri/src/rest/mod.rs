@@ -172,10 +172,7 @@ impl RestCancelState {
             let mut registry = self.registry();
             std::mem::take(&mut registry.running)
         };
-        senders
-            .into_values()
-            .map(|sender| sender.send(()).is_ok())
-            .fold(false, |cancelled, sent| cancelled || sent)
+        senders.into_values().any(|sender| sender.send(()).is_ok())
     }
 
     fn registry(&self) -> std::sync::MutexGuard<'_, CancelRegistry> {
@@ -292,6 +289,7 @@ pub fn cmd_clear_rest_response(db: tauri::State<'_, AppDb>, id: String) -> Resul
 }
 
 #[tauri::command(rename = "execute_rest_request", rename_all = "snake_case")]
+#[allow(clippy::too_many_arguments)]
 pub async fn cmd_execute_rest_request(
     cancel: tauri::State<'_, RestCancelState>,
     db: tauri::State<'_, AppDb>,
@@ -410,6 +408,7 @@ pub fn cmd_cancel_rest_request(cancel: tauri::State<'_, RestCancelState>) -> boo
 }
 
 #[tauri::command(rename = "download_rest_response", rename_all = "snake_case")]
+#[allow(clippy::too_many_arguments)]
 pub async fn cmd_download_rest_response(
     db: tauri::State<'_, AppDb>,
     app: tauri::AppHandle,

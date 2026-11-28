@@ -308,7 +308,6 @@ pub fn duplicate_rest_request(conn: &Connection, id: &str) -> Result<RestRequest
         request_tab: source.request_tab,
         multipart_tab: source.multipart_tab,
         response_tab: source.response_tab,
-        ..Default::default()
     };
     create_rest_request(conn, &draft)
 }

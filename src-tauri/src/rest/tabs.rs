@@ -204,6 +204,7 @@ pub(crate) fn write_files(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn load_request_values(
     db: &tauri::State<'_, AppDb>,
     app: &tauri::AppHandle,
