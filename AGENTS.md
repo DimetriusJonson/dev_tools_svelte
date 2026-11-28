@@ -181,7 +181,8 @@ src-tauri/
     ├── wsdl/
     │   ├── mod.rs                        # WSDL models/constants + the 12 `cmd_*` Tauri command wrappers
     │   ├── parser.rs                     # WSDL 1.1 `XmlDom` arena, `parse_wsdl`, `fetch_wsdl`
-    │   ├── xsd.rs                        # XSD index and SOAP request-template generator (phase 7d-xsd pending: 2310 rows, mod-tests zone ~940 > budget — needs a printer leaf + zone sub-split)
+    │   ├── xsd/
+│   │   └── mod.rs                      # XSD index + template generator — hybrid (phase 7d-xsd DONE by user choice «гибрид»): core (1367 rows, uncut) + `#[cfg(test)] pub(crate) mod zone_tests { … }` holding the verbatim 939-row test zone (no leaf split, no visibility promotions, no reexports — zone 1:1 as in xsd.rs; super::* keeps parent-private names visible), whole file 2309 = documented budget exception (pattern vars.rs 1374; release.yml enforces fmt/clippy/test, not wc -l)
     │   └── store/                          # WSDL import persistence (split of the 1607-line store.rs)
     │       ├── mod.rs                      # core (~264): WsdlProject/File/Service/Operation/Endpoint/State rows, 12 cmd_* wrappers, `pub(crate) mod rows; pub(crate) mod persist; pub(crate) mod state; use rows::*; use persist::*; use state::*; #[cfg(test)] pub(crate) mod storetests;`
     │       ├── rows.rs                     # core (~78): ID_SEPARATOR + decode_headers/next_sort_order/select_service_tree/select_operation_detail/state_for_write/state_for_read/summary_of/workspace_services_and_files/template_for
@@ -944,7 +945,7 @@ xsd.rs markup `#[allow(dead_code)]`, `#![allow(unused_imports)]` в mod.rs core 
 дубль `#[test]` убран, fmt/clippy гейты включены в preflight release.yml.
 Фаза 5/6 НЕ трогали: `src-tauri/src/vars.rs` (crate-level; **отдельный `mod vars` лист не заводить —
 конфликт имён E0255 с crate-level `vars.rs`; subst-логика живёт в `rest/subst.rs`, crate::vars
-импорты в листьях остаются**), `share.rs` (940), `processor.rs` (1321), `wsdl/xsd.rs` (2308),
+импорты в листьях остаются**), `share.rs` (940), `processor.rs` (1321), `wsdl/xsd/mod.rs` (2309, осознанное исключение бюджета фазы 7d-xsd — core 1367 + cfg тест zone_tests verbatim 939, решение «гибрид»: гейты fmt/clippy lib 0 / clippy tests 0 / cargo test 210 / npm 401 / check 0-0 / build ok),
 `wsdl/store.rs` (1607), `db.rs` (375 — в бюджете), перенос `cmd_*` в `src-tauri/src/commands/`
 (список `generate_handler!` lib.rs 138-145 правится move-only), вычищение `utils/rest.ts` (13-строчный
 shim после `d2f7f8b` остаётся до выноса потребителей). Всё это — фаза 7, отдельным проходом;
@@ -958,7 +959,7 @@ markup `#[allow(dead_code)]`, `#![allow(unused_imports)]` в mod.rs core use-б�
 npm run check 0/0, npm run test 401, npm run build ok.
 Фаза 5 НЕ трогала: `src-tauri/src/vars.rs` (crate-level; **отдельный `mod vars` лист не заводить —
 конфликт имён E0255 с crate-level `vars.rs`; subst-логика живёт в `rest/subst.rs`, crate::vars
-импорты в листьях остаются**), `share.rs` (940), `processor.rs` (1321), `wsdl/xsd.rs` (2308),
+импорты в листьях остаются**), `share.rs` (940), `processor.rs` (1321), `wsdl/xsd/mod.rs` (2309, осознанное исключение бюджета фазы 7d-xsd — core 1367 + cfg тест zone_tests verbatim 939, решение «гибрид»: гейты fmt/clippy lib 0 / clippy tests 0 / cargo test 210 / npm 401 / check 0-0 / build ok),
 `wsdl/store.rs` (1607), `db.rs` (375 — в бюджете), перенос `cmd_*` в `src-tauri/src/commands/`
 (список `generate_handler!` lib.rs 138-145 правится move-only), вычищение `utils/rest.ts` (13-строчный
 shim после `d2f7f8b` остаётся до выноса потребителей). Всё это — фаза 7, отдельным проходом;

@@ -1366,7 +1366,7 @@ pub fn body_template(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod zone_tests {
     use super::*;
     use crate::wsdl::parser::{build_dom, parse_wsdl};
 
@@ -1376,69 +1376,69 @@ mod tests {
     /// commented branch of its parent. `nillable` itself adds no marker: the
     /// optional marker already says what the element means.
     const SAMPLE: &str = r#"<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
-      xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
-      xmlns:xsd="http://www.w3.org/2001/XMLSchema"
-      xmlns:tns="http://nemo-ibe.com/Avia"
-      xmlns:ns1="http://nemo-ibe.com/STL"
-      targetNamespace="http://nemo-ibe.com/Avia">
+  xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+  xmlns:tns="http://nemo-ibe.com/Avia"
+  xmlns:ns1="http://nemo-ibe.com/STL"
+  targetNamespace="http://nemo-ibe.com/Avia">
   <wsdl:types>
-    <xsd:schema targetNamespace="http://nemo-ibe.com/Avia" elementFormDefault="qualified">
-      <xsd:element name="CloseSession" type="tns:CloseSessionRequest"/>
-      <xsd:complexType name="CloseSessionRequest">
-        <xsd:sequence>
-          <xsd:element name="Request" type="ns1:Request" minOccurs="0" nillable="true"/>
-        </xsd:sequence>
-      </xsd:complexType>
-    </xsd:schema>
-    <xsd:schema targetNamespace="http://nemo-ibe.com/STL" elementFormDefault="qualified">
-      <xsd:complexType name="Request">
-        <xsd:sequence>
-          <xsd:element name="Requisites" type="ns1:Requisites" minOccurs="0" nillable="true"/>
-          <xsd:choice>
-            <xsd:element name="TicketRef" type="xsd:string" minOccurs="0" nillable="true"/>
-            <xsd:element name="OrderRef" type="ns1:OrderRefType" minOccurs="0"/>
-          </xsd:choice>
-          <xsd:element name="RequestType" type="xsd:string" minOccurs="0"/>
-        </xsd:sequence>
-      </xsd:complexType>
-      <xsd:complexType name="OrderRefType">
-        <xsd:sequence>
-          <xsd:element name="Position" type="xsd:int"/>
-          <xsd:element name="Note" type="xsd:string" minOccurs="0"/>
-        </xsd:sequence>
-      </xsd:complexType>
-      <xsd:complexType name="Requisites">
-        <xsd:sequence>
-          <xsd:element name="Login" type="ns1:Login" minOccurs="0" nillable="true"/>
-        </xsd:sequence>
-      </xsd:complexType>
-      <xsd:complexType name="Login">
-        <xsd:sequence>
-          <xsd:element name="Password" type="xsd:string" minOccurs="0" nillable="true"/>
-          <xsd:element name="SessionId" type="xsd:string" minOccurs="0"/>
-        </xsd:sequence>
-      </xsd:complexType>
-    </xsd:schema>
+<xsd:schema targetNamespace="http://nemo-ibe.com/Avia" elementFormDefault="qualified">
+  <xsd:element name="CloseSession" type="tns:CloseSessionRequest"/>
+  <xsd:complexType name="CloseSessionRequest">
+    <xsd:sequence>
+      <xsd:element name="Request" type="ns1:Request" minOccurs="0" nillable="true"/>
+    </xsd:sequence>
+  </xsd:complexType>
+</xsd:schema>
+<xsd:schema targetNamespace="http://nemo-ibe.com/STL" elementFormDefault="qualified">
+  <xsd:complexType name="Request">
+    <xsd:sequence>
+      <xsd:element name="Requisites" type="ns1:Requisites" minOccurs="0" nillable="true"/>
+      <xsd:choice>
+        <xsd:element name="TicketRef" type="xsd:string" minOccurs="0" nillable="true"/>
+        <xsd:element name="OrderRef" type="ns1:OrderRefType" minOccurs="0"/>
+      </xsd:choice>
+      <xsd:element name="RequestType" type="xsd:string" minOccurs="0"/>
+    </xsd:sequence>
+  </xsd:complexType>
+  <xsd:complexType name="OrderRefType">
+    <xsd:sequence>
+      <xsd:element name="Position" type="xsd:int"/>
+      <xsd:element name="Note" type="xsd:string" minOccurs="0"/>
+    </xsd:sequence>
+  </xsd:complexType>
+  <xsd:complexType name="Requisites">
+    <xsd:sequence>
+      <xsd:element name="Login" type="ns1:Login" minOccurs="0" nillable="true"/>
+    </xsd:sequence>
+  </xsd:complexType>
+  <xsd:complexType name="Login">
+    <xsd:sequence>
+      <xsd:element name="Password" type="xsd:string" minOccurs="0" nillable="true"/>
+      <xsd:element name="SessionId" type="xsd:string" minOccurs="0"/>
+    </xsd:sequence>
+  </xsd:complexType>
+</xsd:schema>
   </wsdl:types>
   <wsdl:message name="CloseSessionInput">
-    <wsdl:part name="body" element="tns:CloseSession"/>
+<wsdl:part name="body" element="tns:CloseSession"/>
   </wsdl:message>
   <wsdl:portType name="AviaPortType">
-    <wsdl:operation name="CloseSession">
-      <wsdl:input message="tns:CloseSessionInput"/>
-    </wsdl:operation>
+<wsdl:operation name="CloseSession">
+  <wsdl:input message="tns:CloseSessionInput"/>
+</wsdl:operation>
   </wsdl:portType>
   <wsdl:binding name="AviaBinding" type="tns:AviaPortType">
-    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
-    <wsdl:operation name="CloseSession">
-      <soap:operation soapAction="urn:CloseSession" style="document"/>
-      <wsdl:input><soap:body use="literal"/></wsdl:input>
-    </wsdl:operation>
+<soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+<wsdl:operation name="CloseSession">
+  <soap:operation soapAction="urn:CloseSession" style="document"/>
+  <wsdl:input><soap:body use="literal"/></wsdl:input>
+</wsdl:operation>
   </wsdl:binding>
   <wsdl:service name="AviaService">
-    <wsdl:port name="AviaPort" binding="tns:AviaBinding">
-      <soap:address location="http://127.0.0.1:9000/soap"/>
-    </wsdl:port>
+<wsdl:port name="AviaPort" binding="tns:AviaBinding">
+  <soap:address location="http://127.0.0.1:9000/soap"/>
+</wsdl:port>
   </wsdl:service>
 </wsdl:definitions>"#;
 
@@ -1581,50 +1581,50 @@ mod tests {
     /// Cardinality: SoapUI says what may be missing and how often a block may
     /// repeat, and the user copies or deletes tags accordingly.
     const OCCURS: &str = r#"<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
-      xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
-      xmlns:xsd="http://www.w3.org/2001/XMLSchema"
-      xmlns:tns="http://example.com/cards"
-      targetNamespace="http://example.com/cards">
+  xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+  xmlns:tns="http://example.com/cards"
+  targetNamespace="http://example.com/cards">
   <wsdl:types>
-    <xsd:schema targetNamespace="http://example.com/cards" elementFormDefault="qualified">
-      <xsd:element name="Cards" type="tns:CardsRequest"/>
-      <xsd:complexType name="CardsRequest">
-        <xsd:sequence>
-          <xsd:element name="Required" type="xsd:string"/>
-          <xsd:element name="Optional" type="xsd:string" minOccurs="0"/>
-          <xsd:element name="Any" type="tns:Card" minOccurs="0" maxOccurs="unbounded"/>
-          <xsd:element name="AtLeastOne" type="tns:Card" maxOccurs="unbounded"/>
-          <xsd:element name="UpToThree" type="tns:Card" maxOccurs="3"/>
-        </xsd:sequence>
-        <xsd:attribute name="Note" type="xsd:string"/>
-      </xsd:complexType>
-      <xsd:complexType name="Card">
-        <xsd:sequence>
-          <xsd:element name="Code" type="xsd:string"/>
-        </xsd:sequence>
-        <xsd:attribute name="Kind" type="xsd:string" use="required"/>
-      </xsd:complexType>
-    </xsd:schema>
+<xsd:schema targetNamespace="http://example.com/cards" elementFormDefault="qualified">
+  <xsd:element name="Cards" type="tns:CardsRequest"/>
+  <xsd:complexType name="CardsRequest">
+    <xsd:sequence>
+      <xsd:element name="Required" type="xsd:string"/>
+      <xsd:element name="Optional" type="xsd:string" minOccurs="0"/>
+      <xsd:element name="Any" type="tns:Card" minOccurs="0" maxOccurs="unbounded"/>
+      <xsd:element name="AtLeastOne" type="tns:Card" maxOccurs="unbounded"/>
+      <xsd:element name="UpToThree" type="tns:Card" maxOccurs="3"/>
+    </xsd:sequence>
+    <xsd:attribute name="Note" type="xsd:string"/>
+  </xsd:complexType>
+  <xsd:complexType name="Card">
+    <xsd:sequence>
+      <xsd:element name="Code" type="xsd:string"/>
+    </xsd:sequence>
+    <xsd:attribute name="Kind" type="xsd:string" use="required"/>
+  </xsd:complexType>
+</xsd:schema>
   </wsdl:types>
   <wsdl:message name="CardsInput">
-    <wsdl:part name="body" element="tns:Cards"/>
+<wsdl:part name="body" element="tns:Cards"/>
   </wsdl:message>
   <wsdl:portType name="CardsPortType">
-    <wsdl:operation name="Cards">
-      <wsdl:input message="tns:CardsInput"/>
-    </wsdl:operation>
+<wsdl:operation name="Cards">
+  <wsdl:input message="tns:CardsInput"/>
+</wsdl:operation>
   </wsdl:portType>
   <wsdl:binding name="CardsBinding" type="tns:CardsPortType">
-    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
-    <wsdl:operation name="Cards">
-      <soap:operation soapAction="urn:Cards" style="document"/>
-      <wsdl:input><soap:body use="literal"/></wsdl:input>
-    </wsdl:operation>
+<soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+<wsdl:operation name="Cards">
+  <soap:operation soapAction="urn:Cards" style="document"/>
+  <wsdl:input><soap:body use="literal"/></wsdl:input>
+</wsdl:operation>
   </wsdl:binding>
   <wsdl:service name="CardsService">
-    <wsdl:port name="CardsPort" binding="tns:CardsBinding">
-      <soap:address location="http://127.0.0.1:9000/soap"/>
-    </wsdl:port>
+<wsdl:port name="CardsPort" binding="tns:CardsBinding">
+  <soap:address location="http://127.0.0.1:9000/soap"/>
+</wsdl:port>
   </wsdl:service>
 </wsdl:definitions>"#;
 
@@ -1683,79 +1683,79 @@ mod tests {
     /// extends a base requisites type and adds a body element of another
     /// namespace over it, plus a restriction and a `simpleContent` extension.
     const DERIVED: &str = r#"<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
-      xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
-      xmlns:xsd="http://www.w3.org/2001/XMLSchema"
-      xmlns:tns="http://nemo-ibe.com/Avia"
-      xmlns:ns1="http://nemo-ibe.com/STL"
-      targetNamespace="http://nemo-ibe.com/Avia">
+  xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+  xmlns:tns="http://nemo-ibe.com/Avia"
+  xmlns:ns1="http://nemo-ibe.com/STL"
+  targetNamespace="http://nemo-ibe.com/Avia">
   <wsdl:types>
-    <xsd:schema targetNamespace="http://nemo-ibe.com/Avia" elementFormDefault="qualified">
-      <xsd:element name="Search">
-        <xsd:complexType>
-          <xsd:sequence>
-            <xsd:element name="Request" type="ns1:RequestWithBody" minOccurs="0" nillable="true"/>
-            <xsd:element name="Limited" type="ns1:LimitedRequest" minOccurs="0"/>
-          </xsd:sequence>
-        </xsd:complexType>
-      </xsd:element>
-    </xsd:schema>
-    <xsd:schema targetNamespace="http://nemo-ibe.com/STL" elementFormDefault="qualified">
-      <xsd:complexType name="BaseRequest">
+<xsd:schema targetNamespace="http://nemo-ibe.com/Avia" elementFormDefault="qualified">
+  <xsd:element name="Search">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="Request" type="ns1:RequestWithBody" minOccurs="0" nillable="true"/>
+        <xsd:element name="Limited" type="ns1:LimitedRequest" minOccurs="0"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+</xsd:schema>
+<xsd:schema targetNamespace="http://nemo-ibe.com/STL" elementFormDefault="qualified">
+  <xsd:complexType name="BaseRequest">
+    <xsd:sequence>
+      <xsd:element name="Requisites" type="xsd:string" minOccurs="0"/>
+      <xsd:element name="UserID" type="xsd:int"/>
+    </xsd:sequence>
+  </xsd:complexType>
+  <xsd:complexType name="RequestWithBody">
+    <xsd:complexContent>
+      <xsd:extension base="ns1:BaseRequest">
         <xsd:sequence>
-          <xsd:element name="Requisites" type="xsd:string" minOccurs="0"/>
-          <xsd:element name="UserID" type="xsd:int"/>
+          <xsd:element name="RequestBody" type="ns1:SearchBody" nillable="true"/>
         </xsd:sequence>
-      </xsd:complexType>
-      <xsd:complexType name="RequestWithBody">
-        <xsd:complexContent>
-          <xsd:extension base="ns1:BaseRequest">
-            <xsd:sequence>
-              <xsd:element name="RequestBody" type="ns1:SearchBody" nillable="true"/>
-            </xsd:sequence>
-          </xsd:extension>
-        </xsd:complexContent>
-      </xsd:complexType>
-      <xsd:complexType name="SearchBody">
-        <xsd:sequence>
-          <xsd:element name="FlightRef" type="xsd:string" minOccurs="0"/>
-        </xsd:sequence>
-      </xsd:complexType>
-      <xsd:complexType name="LimitedRequest">
-        <xsd:complexContent>
-          <xsd:restriction base="ns1:BaseRequest">
-            <xsd:attribute name="Version" type="xsd:string"/>
-          </xsd:restriction>
-        </xsd:complexContent>
-      </xsd:complexType>
-      <xsd:complexType name="Amount">
-        <xsd:simpleContent>
-          <xsd:extension base="xsd:decimal">
-            <xsd:attribute name="Currency" type="xsd:string" use="required"/>
-          </xsd:extension>
-        </xsd:simpleContent>
-      </xsd:complexType>
-      <xsd:element name="Total" type="ns1:Amount"/>
-    </xsd:schema>
+      </xsd:extension>
+    </xsd:complexContent>
+  </xsd:complexType>
+  <xsd:complexType name="SearchBody">
+    <xsd:sequence>
+      <xsd:element name="FlightRef" type="xsd:string" minOccurs="0"/>
+    </xsd:sequence>
+  </xsd:complexType>
+  <xsd:complexType name="LimitedRequest">
+    <xsd:complexContent>
+      <xsd:restriction base="ns1:BaseRequest">
+        <xsd:attribute name="Version" type="xsd:string"/>
+      </xsd:restriction>
+    </xsd:complexContent>
+  </xsd:complexType>
+  <xsd:complexType name="Amount">
+    <xsd:simpleContent>
+      <xsd:extension base="xsd:decimal">
+        <xsd:attribute name="Currency" type="xsd:string" use="required"/>
+      </xsd:extension>
+    </xsd:simpleContent>
+  </xsd:complexType>
+  <xsd:element name="Total" type="ns1:Amount"/>
+</xsd:schema>
   </wsdl:types>
   <wsdl:message name="SearchInput">
-    <wsdl:part name="body" element="tns:Search"/>
+<wsdl:part name="body" element="tns:Search"/>
   </wsdl:message>
   <wsdl:portType name="AviaPortType">
-    <wsdl:operation name="Search">
-      <wsdl:input message="tns:SearchInput"/>
-    </wsdl:operation>
+<wsdl:operation name="Search">
+  <wsdl:input message="tns:SearchInput"/>
+</wsdl:operation>
   </wsdl:portType>
   <wsdl:binding name="AviaBinding" type="tns:AviaPortType">
-    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
-    <wsdl:operation name="Search">
-      <soap:operation soapAction="urn:Search" style="document"/>
-      <wsdl:input><soap:body use="literal"/></wsdl:input>
-    </wsdl:operation>
+<soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+<wsdl:operation name="Search">
+  <soap:operation soapAction="urn:Search" style="document"/>
+  <wsdl:input><soap:body use="literal"/></wsdl:input>
+</wsdl:operation>
   </wsdl:binding>
   <wsdl:service name="AviaService">
-    <wsdl:port name="AviaPort" binding="tns:AviaBinding">
-      <soap:address location="http://127.0.0.1:9000/soap"/>
-    </wsdl:port>
+<wsdl:port name="AviaPort" binding="tns:AviaBinding">
+  <soap:address location="http://127.0.0.1:9000/soap"/>
+</wsdl:port>
   </wsdl:service>
 </wsdl:definitions>"#;
 
@@ -1847,40 +1847,40 @@ mod tests {
     #[test]
     fn max_occurs_zero_emits_no_element() {
         let source = r#"<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
-          xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
-          xmlns:xsd="http://www.w3.org/2001/XMLSchema"
-          xmlns:tns="http://example.com/cards"
-          targetNamespace="http://example.com/cards">
+      xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+      xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+      xmlns:tns="http://example.com/cards"
+      targetNamespace="http://example.com/cards">
   <wsdl:types>
-    <xsd:schema targetNamespace="http://example.com/cards" elementFormDefault="qualified">
-      <xsd:element name="Cards" type="tns:CardsRequest"/>
-      <xsd:complexType name="CardsRequest">
-        <xsd:sequence>
-          <xsd:element name="Hidden" type="xsd:string" maxOccurs="0"/>
-          <xsd:element name="Visible" type="xsd:string"/>
-        </xsd:sequence>
-      </xsd:complexType>
-    </xsd:schema>
+<xsd:schema targetNamespace="http://example.com/cards" elementFormDefault="qualified">
+  <xsd:element name="Cards" type="tns:CardsRequest"/>
+  <xsd:complexType name="CardsRequest">
+    <xsd:sequence>
+      <xsd:element name="Hidden" type="xsd:string" maxOccurs="0"/>
+      <xsd:element name="Visible" type="xsd:string"/>
+    </xsd:sequence>
+  </xsd:complexType>
+</xsd:schema>
   </wsdl:types>
   <wsdl:message name="CardsInput">
-    <wsdl:part name="body" element="tns:Cards"/>
+<wsdl:part name="body" element="tns:Cards"/>
   </wsdl:message>
   <wsdl:portType name="CardsPortType">
-    <wsdl:operation name="Cards">
-      <wsdl:input message="tns:CardsInput"/>
-    </wsdl:operation>
+<wsdl:operation name="Cards">
+  <wsdl:input message="tns:CardsInput"/>
+</wsdl:operation>
   </wsdl:portType>
   <wsdl:binding name="CardsBinding" type="tns:CardsPortType">
-    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
-    <wsdl:operation name="Cards">
-      <soap:operation soapAction="urn:Cards" style="document"/>
-      <wsdl:input><soap:body use="literal"/></wsdl:input>
-    </wsdl:operation>
+<soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+<wsdl:operation name="Cards">
+  <soap:operation soapAction="urn:Cards" style="document"/>
+  <wsdl:input><soap:body use="literal"/></wsdl:input>
+</wsdl:operation>
   </wsdl:binding>
   <wsdl:service name="CardsService">
-    <wsdl:port name="CardsPort" binding="tns:CardsBinding">
-      <soap:address location="http://127.0.0.1:9000/soap"/>
-    </wsdl:port>
+<wsdl:port name="CardsPort" binding="tns:CardsBinding">
+  <soap:address location="http://127.0.0.1:9000/soap"/>
+</wsdl:port>
   </wsdl:service>
 </wsdl:definitions>"#;
         let xml = template_for(source, "http://example.com/cards", "Cards");
@@ -1894,39 +1894,39 @@ mod tests {
     #[test]
     fn unprefixed_reference_resolves_to_the_declaring_schema_namespace() {
         let source = r#"<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
-          xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
-          xmlns:xsd="http://www.w3.org/2001/XMLSchema"
-          xmlns:tns="http://nemo-ibe.com/STL"
-          targetNamespace="http://nemo-ibe.com/STL">
+      xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+      xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+      xmlns:tns="http://nemo-ibe.com/STL"
+      targetNamespace="http://nemo-ibe.com/STL">
   <wsdl:types>
-    <xsd:schema targetNamespace="http://nemo-ibe.com/STL" elementFormDefault="qualified">
-      <xsd:element name="Root" type="Request"/>
-      <xsd:complexType name="Request">
-        <xsd:sequence>
-          <xsd:element name="Login" type="xsd:string" minOccurs="0"/>
-        </xsd:sequence>
-      </xsd:complexType>
-    </xsd:schema>
+<xsd:schema targetNamespace="http://nemo-ibe.com/STL" elementFormDefault="qualified">
+  <xsd:element name="Root" type="Request"/>
+  <xsd:complexType name="Request">
+    <xsd:sequence>
+      <xsd:element name="Login" type="xsd:string" minOccurs="0"/>
+    </xsd:sequence>
+  </xsd:complexType>
+</xsd:schema>
   </wsdl:types>
   <wsdl:message name="RootInput">
-    <wsdl:part name="body" element="tns:Root"/>
+<wsdl:part name="body" element="tns:Root"/>
   </wsdl:message>
   <wsdl:portType name="RootPortType">
-    <wsdl:operation name="Root">
-      <wsdl:input message="tns:RootInput"/>
-    </wsdl:operation>
+<wsdl:operation name="Root">
+  <wsdl:input message="tns:RootInput"/>
+</wsdl:operation>
   </wsdl:portType>
   <wsdl:binding name="RootBinding" type="tns:RootPortType">
-    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
-    <wsdl:operation name="Root">
-      <soap:operation soapAction="urn:Root" style="document"/>
-      <wsdl:input><soap:body use="literal"/></wsdl:input>
-    </wsdl:operation>
+<soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+<wsdl:operation name="Root">
+  <soap:operation soapAction="urn:Root" style="document"/>
+  <wsdl:input><soap:body use="literal"/></wsdl:input>
+</wsdl:operation>
   </wsdl:binding>
   <wsdl:service name="RootService">
-    <wsdl:port name="RootPort" binding="tns:RootBinding">
-      <soap:address location="http://127.0.0.1:9000/soap"/>
-    </wsdl:port>
+<wsdl:port name="RootPort" binding="tns:RootBinding">
+  <soap:address location="http://127.0.0.1:9000/soap"/>
+</wsdl:port>
   </wsdl:service>
 </wsdl:definitions>"#;
         let xml = template_for(source, "http://nemo-ibe.com/STL", "Root");
@@ -1937,43 +1937,43 @@ mod tests {
     #[test]
     fn element_ref_prints_the_global_element_in_its_own_namespace() {
         let source = r#"<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
-          xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
-          xmlns:xsd="http://www.w3.org/2001/XMLSchema"
-          xmlns:tns="http://nemo-ibe.com/Avia"
-          xmlns:ns1="http://nemo-ibe.com/STL"
-          targetNamespace="http://nemo-ibe.com/Avia">
+      xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+      xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+      xmlns:tns="http://nemo-ibe.com/Avia"
+      xmlns:ns1="http://nemo-ibe.com/STL"
+      targetNamespace="http://nemo-ibe.com/Avia">
   <wsdl:types>
-    <xsd:schema targetNamespace="http://nemo-ibe.com/Avia" elementFormDefault="qualified">
-      <xsd:element name="CloseSession" type="tns:CloseSessionRequest"/>
-      <xsd:complexType name="CloseSessionRequest">
-        <xsd:sequence>
-          <xsd:element ref="ns1:Session"/>
-        </xsd:sequence>
-      </xsd:complexType>
-    </xsd:schema>
-    <xsd:schema targetNamespace="http://nemo-ibe.com/STL" elementFormDefault="qualified">
-      <xsd:element name="Session" type="xsd:string"/>
-    </xsd:schema>
+<xsd:schema targetNamespace="http://nemo-ibe.com/Avia" elementFormDefault="qualified">
+  <xsd:element name="CloseSession" type="tns:CloseSessionRequest"/>
+  <xsd:complexType name="CloseSessionRequest">
+    <xsd:sequence>
+      <xsd:element ref="ns1:Session"/>
+    </xsd:sequence>
+  </xsd:complexType>
+</xsd:schema>
+<xsd:schema targetNamespace="http://nemo-ibe.com/STL" elementFormDefault="qualified">
+  <xsd:element name="Session" type="xsd:string"/>
+</xsd:schema>
   </wsdl:types>
   <wsdl:message name="CloseSessionInput">
-    <wsdl:part name="body" element="tns:CloseSession"/>
+<wsdl:part name="body" element="tns:CloseSession"/>
   </wsdl:message>
   <wsdl:portType name="AviaPortType">
-    <wsdl:operation name="CloseSession">
-      <wsdl:input message="tns:CloseSessionInput"/>
-    </wsdl:operation>
+<wsdl:operation name="CloseSession">
+  <wsdl:input message="tns:CloseSessionInput"/>
+</wsdl:operation>
   </wsdl:portType>
   <wsdl:binding name="AviaBinding" type="tns:AviaPortType">
-    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
-    <wsdl:operation name="CloseSession">
-      <soap:operation soapAction="urn:CloseSession" style="document"/>
-      <wsdl:input><soap:body use="literal"/></wsdl:input>
-    </wsdl:operation>
+<soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+<wsdl:operation name="CloseSession">
+  <soap:operation soapAction="urn:CloseSession" style="document"/>
+  <wsdl:input><soap:body use="literal"/></wsdl:input>
+</wsdl:operation>
   </wsdl:binding>
   <wsdl:service name="AviaService">
-    <wsdl:port name="AviaPort" binding="tns:AviaBinding">
-      <soap:address location="http://127.0.0.1:9000/soap"/>
-    </wsdl:port>
+<wsdl:port name="AviaPort" binding="tns:AviaBinding">
+  <soap:address location="http://127.0.0.1:9000/soap"/>
+</wsdl:port>
   </wsdl:service>
 </wsdl:definitions>"#;
         let xml = template_for(source, "http://nemo-ibe.com/Avia", "CloseSession");
@@ -1983,44 +1983,44 @@ mod tests {
     #[test]
     fn cycle_is_reported_as_a_warning_and_does_not_loop() {
         let source = r#"<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
-          xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
-          xmlns:xsd="http://www.w3.org/2001/XMLSchema"
-          xmlns:tns="http://example.com/cycle"
-          targetNamespace="http://example.com/cycle">
+      xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+      xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+      xmlns:tns="http://example.com/cycle"
+      targetNamespace="http://example.com/cycle">
   <wsdl:types>
-    <xsd:schema targetNamespace="http://example.com/cycle" elementFormDefault="qualified">
-      <xsd:element name="Root" type="tns:RootRequest"/>
-      <xsd:complexType name="RootRequest">
-        <xsd:sequence>
-          <xsd:element name="Child" type="tns:ChildRequest"/>
-        </xsd:sequence>
-      </xsd:complexType>
-      <xsd:complexType name="ChildRequest">
-        <xsd:sequence>
-          <xsd:element name="Parent" type="tns:RootRequest"/>
-        </xsd:sequence>
-      </xsd:complexType>
-    </xsd:schema>
+<xsd:schema targetNamespace="http://example.com/cycle" elementFormDefault="qualified">
+  <xsd:element name="Root" type="tns:RootRequest"/>
+  <xsd:complexType name="RootRequest">
+    <xsd:sequence>
+      <xsd:element name="Child" type="tns:ChildRequest"/>
+    </xsd:sequence>
+  </xsd:complexType>
+  <xsd:complexType name="ChildRequest">
+    <xsd:sequence>
+      <xsd:element name="Parent" type="tns:RootRequest"/>
+    </xsd:sequence>
+  </xsd:complexType>
+</xsd:schema>
   </wsdl:types>
   <wsdl:message name="RootInput">
-    <wsdl:part name="body" element="tns:Root"/>
+<wsdl:part name="body" element="tns:Root"/>
   </wsdl:message>
   <wsdl:portType name="RootPortType">
-    <wsdl:operation name="Root">
-      <wsdl:input message="tns:RootInput"/>
-    </wsdl:operation>
+<wsdl:operation name="Root">
+  <wsdl:input message="tns:RootInput"/>
+</wsdl:operation>
   </wsdl:portType>
   <wsdl:binding name="RootBinding" type="tns:RootPortType">
-    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
-    <wsdl:operation name="Root">
-      <soap:operation soapAction="urn:Root" style="document"/>
-      <wsdl:input><soap:body use="literal"/></wsdl:input>
-    </wsdl:operation>
+<soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+<wsdl:operation name="Root">
+  <soap:operation soapAction="urn:Root" style="document"/>
+  <wsdl:input><soap:body use="literal"/></wsdl:input>
+</wsdl:operation>
   </wsdl:binding>
   <wsdl:service name="RootService">
-    <wsdl:port name="RootPort" binding="tns:RootBinding">
-      <soap:address location="http://127.0.0.1:9000/soap"/>
-    </wsdl:port>
+<wsdl:port name="RootPort" binding="tns:RootBinding">
+  <soap:address location="http://127.0.0.1:9000/soap"/>
+</wsdl:port>
   </wsdl:service>
 </wsdl:definitions>"#;
         let parsed = parse_wsdl(source).expect("wsdl");
@@ -2047,39 +2047,39 @@ mod tests {
     #[test]
     fn unknown_type_warns_and_still_prints_a_tag() {
         let source = r#"<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
-          xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
-          xmlns:xsd="http://www.w3.org/2001/XMLSchema"
-          xmlns:tns="http://example.com/missing"
-          targetNamespace="http://example.com/missing">
+      xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+      xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+      xmlns:tns="http://example.com/missing"
+      targetNamespace="http://example.com/missing">
   <wsdl:types>
-    <xsd:schema targetNamespace="http://example.com/missing" elementFormDefault="qualified">
-      <xsd:element name="Root" type="tns:RootRequest"/>
-      <xsd:complexType name="RootRequest">
-        <xsd:sequence>
-          <xsd:element name="Gone" type="tns:NoSuchType"/>
-        </xsd:sequence>
-      </xsd:complexType>
-    </xsd:schema>
+<xsd:schema targetNamespace="http://example.com/missing" elementFormDefault="qualified">
+  <xsd:element name="Root" type="tns:RootRequest"/>
+  <xsd:complexType name="RootRequest">
+    <xsd:sequence>
+      <xsd:element name="Gone" type="tns:NoSuchType"/>
+    </xsd:sequence>
+  </xsd:complexType>
+</xsd:schema>
   </wsdl:types>
   <wsdl:message name="RootInput">
-    <wsdl:part name="body" element="tns:Root"/>
+<wsdl:part name="body" element="tns:Root"/>
   </wsdl:message>
   <wsdl:portType name="RootPortType">
-    <wsdl:operation name="Root">
-      <wsdl:input message="tns:RootInput"/>
-    </wsdl:operation>
+<wsdl:operation name="Root">
+  <wsdl:input message="tns:RootInput"/>
+</wsdl:operation>
   </wsdl:portType>
   <wsdl:binding name="RootBinding" type="tns:RootPortType">
-    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
-    <wsdl:operation name="Root">
-      <soap:operation soapAction="urn:Root" style="document"/>
-      <wsdl:input><soap:body use="literal"/></wsdl:input>
-    </wsdl:operation>
+<soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+<wsdl:operation name="Root">
+  <soap:operation soapAction="urn:Root" style="document"/>
+  <wsdl:input><soap:body use="literal"/></wsdl:input>
+</wsdl:operation>
   </wsdl:binding>
   <wsdl:service name="RootService">
-    <wsdl:port name="RootPort" binding="tns:RootBinding">
-      <soap:address location="http://127.0.0.1:9000/soap"/>
-    </wsdl:port>
+<wsdl:port name="RootPort" binding="tns:RootBinding">
+  <soap:address location="http://127.0.0.1:9000/soap"/>
+</wsdl:port>
   </wsdl:service>
 </wsdl:definitions>"#;
         let parsed = parse_wsdl(source).expect("wsdl");
@@ -2107,39 +2107,39 @@ mod tests {
     #[test]
     fn xsd_any_prints_a_comment_instead_of_a_tag() {
         let source = r#"<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
-          xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
-          xmlns:xsd="http://www.w3.org/2001/XMLSchema"
-          xmlns:tns="http://example.com/any"
-          targetNamespace="http://example.com/any">
+      xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+      xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+      xmlns:tns="http://example.com/any"
+      targetNamespace="http://example.com/any">
   <wsdl:types>
-    <xsd:schema targetNamespace="http://example.com/any" elementFormDefault="qualified">
-      <xsd:element name="Root" type="tns:RootRequest"/>
-      <xsd:complexType name="RootRequest">
-        <xsd:sequence>
-          <xsd:any minOccurs="0" maxOccurs="unbounded"/>
-        </xsd:sequence>
-      </xsd:complexType>
-    </xsd:schema>
+<xsd:schema targetNamespace="http://example.com/any" elementFormDefault="qualified">
+  <xsd:element name="Root" type="tns:RootRequest"/>
+  <xsd:complexType name="RootRequest">
+    <xsd:sequence>
+      <xsd:any minOccurs="0" maxOccurs="unbounded"/>
+    </xsd:sequence>
+  </xsd:complexType>
+</xsd:schema>
   </wsdl:types>
   <wsdl:message name="RootInput">
-    <wsdl:part name="body" element="tns:Root"/>
+<wsdl:part name="body" element="tns:Root"/>
   </wsdl:message>
   <wsdl:portType name="RootPortType">
-    <wsdl:operation name="Root">
-      <wsdl:input message="tns:RootInput"/>
-    </wsdl:operation>
+<wsdl:operation name="Root">
+  <wsdl:input message="tns:RootInput"/>
+</wsdl:operation>
   </wsdl:portType>
   <wsdl:binding name="RootBinding" type="tns:RootPortType">
-    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
-    <wsdl:operation name="Root">
-      <soap:operation soapAction="urn:Root" style="document"/>
-      <wsdl:input><soap:body use="literal"/></wsdl:input>
-    </wsdl:operation>
+<soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+<wsdl:operation name="Root">
+  <soap:operation soapAction="urn:Root" style="document"/>
+  <wsdl:input><soap:body use="literal"/></wsdl:input>
+</wsdl:operation>
   </wsdl:binding>
   <wsdl:service name="RootService">
-    <wsdl:port name="RootPort" binding="tns:RootBinding">
-      <soap:address location="http://127.0.0.1:9000/soap"/>
-    </wsdl:port>
+<wsdl:port name="RootPort" binding="tns:RootBinding">
+  <soap:address location="http://127.0.0.1:9000/soap"/>
+</wsdl:port>
   </wsdl:service>
 </wsdl:definitions>"#;
         let xml = template_for(source, "http://example.com/any", "Root");
@@ -2152,43 +2152,43 @@ mod tests {
     #[test]
     fn max_occurs_zero_on_a_choice_prints_no_branch() {
         let source = r#"<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
-          xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
-          xmlns:xsd="http://www.w3.org/2001/XMLSchema"
-          xmlns:tns="http://example.com/cards"
-          targetNamespace="http://example.com/cards">
+      xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+      xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+      xmlns:tns="http://example.com/cards"
+      targetNamespace="http://example.com/cards">
   <wsdl:types>
-    <xsd:schema targetNamespace="http://example.com/cards" elementFormDefault="qualified">
-      <xsd:element name="Cards" type="tns:CardsRequest"/>
-      <xsd:complexType name="CardsRequest">
-        <xsd:sequence>
-          <xsd:choice maxOccurs="0">
-            <xsd:element name="Taken" type="xsd:string"/>
-            <xsd:element name="Kept" type="xsd:string"/>
-          </xsd:choice>
-          <xsd:element name="Shown" type="xsd:string"/>
-        </xsd:sequence>
-      </xsd:complexType>
-    </xsd:schema>
+<xsd:schema targetNamespace="http://example.com/cards" elementFormDefault="qualified">
+  <xsd:element name="Cards" type="tns:CardsRequest"/>
+  <xsd:complexType name="CardsRequest">
+    <xsd:sequence>
+      <xsd:choice maxOccurs="0">
+        <xsd:element name="Taken" type="xsd:string"/>
+        <xsd:element name="Kept" type="xsd:string"/>
+      </xsd:choice>
+      <xsd:element name="Shown" type="xsd:string"/>
+    </xsd:sequence>
+  </xsd:complexType>
+</xsd:schema>
   </wsdl:types>
   <wsdl:message name="CardsInput">
-    <wsdl:part name="body" element="tns:Cards"/>
+<wsdl:part name="body" element="tns:Cards"/>
   </wsdl:message>
   <wsdl:portType name="CardsPortType">
-    <wsdl:operation name="Cards">
-      <wsdl:input message="tns:CardsInput"/>
-    </wsdl:operation>
+<wsdl:operation name="Cards">
+  <wsdl:input message="tns:CardsInput"/>
+</wsdl:operation>
   </wsdl:portType>
   <wsdl:binding name="CardsBinding" type="tns:CardsPortType">
-    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
-    <wsdl:operation name="Cards">
-      <soap:operation soapAction="urn:Cards" style="document"/>
-      <wsdl:input><soap:body use="literal"/></wsdl:input>
-    </wsdl:operation>
+<soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+<wsdl:operation name="Cards">
+  <soap:operation soapAction="urn:Cards" style="document"/>
+  <wsdl:input><soap:body use="literal"/></wsdl:input>
+</wsdl:operation>
   </wsdl:binding>
   <wsdl:service name="CardsService">
-    <wsdl:port name="CardsPort" binding="tns:CardsBinding">
-      <soap:address location="http://127.0.0.1:9000/soap"/>
-    </wsdl:port>
+<wsdl:port name="CardsPort" binding="tns:CardsBinding">
+  <soap:address location="http://127.0.0.1:9000/soap"/>
+</wsdl:port>
   </wsdl:service>
 </wsdl:definitions>"#;
         let xml = template_for(source, "http://example.com/cards", "Cards");
@@ -2203,43 +2203,43 @@ mod tests {
     #[test]
     fn a_rebound_prefix_gets_its_own_generated_prefix_and_declaration() {
         let source = r#"<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
-          xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
-          xmlns:xsd="http://www.w3.org/2001/XMLSchema"
-          xmlns:tns="http://example.com/a"
-          xmlns:ns1="http://example.com/a"
-          targetNamespace="http://example.com/a">
+      xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+      xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+      xmlns:tns="http://example.com/a"
+      xmlns:ns1="http://example.com/a"
+      targetNamespace="http://example.com/a">
   <wsdl:types>
-    <xsd:schema targetNamespace="http://example.com/a" elementFormDefault="qualified" xmlns:ns1="http://example.com/b">
-      <xsd:element name="Root" type="tns:RootRequest"/>
-      <xsd:complexType name="RootRequest">
-        <xsd:sequence>
-          <xsd:element ref="ns1:Shared"/>
-        </xsd:sequence>
-      </xsd:complexType>
-    </xsd:schema>
-    <xsd:schema targetNamespace="http://example.com/b" elementFormDefault="qualified">
-      <xsd:element name="Shared" type="xsd:string"/>
-    </xsd:schema>
+<xsd:schema targetNamespace="http://example.com/a" elementFormDefault="qualified" xmlns:ns1="http://example.com/b">
+  <xsd:element name="Root" type="tns:RootRequest"/>
+  <xsd:complexType name="RootRequest">
+    <xsd:sequence>
+      <xsd:element ref="ns1:Shared"/>
+    </xsd:sequence>
+  </xsd:complexType>
+</xsd:schema>
+<xsd:schema targetNamespace="http://example.com/b" elementFormDefault="qualified">
+  <xsd:element name="Shared" type="xsd:string"/>
+</xsd:schema>
   </wsdl:types>
   <wsdl:message name="RootInput">
-    <wsdl:part name="body" element="tns:Root"/>
+<wsdl:part name="body" element="tns:Root"/>
   </wsdl:message>
   <wsdl:portType name="RootPortType">
-    <wsdl:operation name="Root">
-      <wsdl:input message="tns:RootInput"/>
-    </wsdl:operation>
+<wsdl:operation name="Root">
+  <wsdl:input message="tns:RootInput"/>
+</wsdl:operation>
   </wsdl:portType>
   <wsdl:binding name="RootBinding" type="tns:RootPortType">
-    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
-    <wsdl:operation name="Root">
-      <soap:operation soapAction="urn:Root" style="document"/>
-      <wsdl:input><soap:body use="literal"/></wsdl:input>
-    </wsdl:operation>
+<soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+<wsdl:operation name="Root">
+  <soap:operation soapAction="urn:Root" style="document"/>
+  <wsdl:input><soap:body use="literal"/></wsdl:input>
+</wsdl:operation>
   </wsdl:binding>
   <wsdl:service name="RootService">
-    <wsdl:port name="RootPort" binding="tns:RootBinding">
-      <soap:address location="http://127.0.0.1:9000/soap"/>
-    </wsdl:port>
+<wsdl:port name="RootPort" binding="tns:RootBinding">
+  <soap:address location="http://127.0.0.1:9000/soap"/>
+</wsdl:port>
   </wsdl:service>
 </wsdl:definitions>"#;
         let xml = template_for(source, "http://example.com/a", "Root");
@@ -2258,43 +2258,43 @@ mod tests {
         // `minOccurs`/`maxOccurs` on a `ref` belong to the reference, not to the
         // global declaration it points at.
         let source = r#"<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
-          xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
-          xmlns:xsd="http://www.w3.org/2001/XMLSchema"
-          xmlns:tns="http://example.com/refs"
-          xmlns:ns1="http://example.com/other"
-          targetNamespace="http://example.com/refs">
+      xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+      xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+      xmlns:tns="http://example.com/refs"
+      xmlns:ns1="http://example.com/other"
+      targetNamespace="http://example.com/refs">
   <wsdl:types>
-    <xsd:schema targetNamespace="http://example.com/refs" elementFormDefault="qualified">
-      <xsd:element name="Root" type="tns:RootRequest"/>
-      <xsd:complexType name="RootRequest">
-        <xsd:sequence>
-          <xsd:element ref="ns1:Item" minOccurs="0" maxOccurs="3"/>
-        </xsd:sequence>
-      </xsd:complexType>
-    </xsd:schema>
-    <xsd:schema targetNamespace="http://example.com/other" elementFormDefault="qualified">
-      <xsd:element name="Item" type="xsd:string"/>
-    </xsd:schema>
+<xsd:schema targetNamespace="http://example.com/refs" elementFormDefault="qualified">
+  <xsd:element name="Root" type="tns:RootRequest"/>
+  <xsd:complexType name="RootRequest">
+    <xsd:sequence>
+      <xsd:element ref="ns1:Item" minOccurs="0" maxOccurs="3"/>
+    </xsd:sequence>
+  </xsd:complexType>
+</xsd:schema>
+<xsd:schema targetNamespace="http://example.com/other" elementFormDefault="qualified">
+  <xsd:element name="Item" type="xsd:string"/>
+</xsd:schema>
   </wsdl:types>
   <wsdl:message name="RootInput">
-    <wsdl:part name="body" element="tns:Root"/>
+<wsdl:part name="body" element="tns:Root"/>
   </wsdl:message>
   <wsdl:portType name="RootPortType">
-    <wsdl:operation name="Root">
-      <wsdl:input message="tns:RootInput"/>
-    </wsdl:operation>
+<wsdl:operation name="Root">
+  <wsdl:input message="tns:RootInput"/>
+</wsdl:operation>
   </wsdl:portType>
   <wsdl:binding name="RootBinding" type="tns:RootPortType">
-    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
-    <wsdl:operation name="Root">
-      <soap:operation soapAction="urn:Root" style="document"/>
-      <wsdl:input><soap:body use="literal"/></wsdl:input>
-    </wsdl:operation>
+<soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+<wsdl:operation name="Root">
+  <soap:operation soapAction="urn:Root" style="document"/>
+  <wsdl:input><soap:body use="literal"/></wsdl:input>
+</wsdl:operation>
   </wsdl:binding>
   <wsdl:service name="RootService">
-    <wsdl:port name="RootPort" binding="tns:RootBinding">
-      <soap:address location="http://127.0.0.1:9000/soap"/>
-    </wsdl:port>
+<wsdl:port name="RootPort" binding="tns:RootBinding">
+  <soap:address location="http://127.0.0.1:9000/soap"/>
+</wsdl:port>
   </wsdl:service>
 </wsdl:definitions>"#;
         let xml = template_for(source, "http://example.com/refs", "Root");
