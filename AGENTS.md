@@ -151,9 +151,22 @@ src-tauri/
 └── src/
     ├── main.rs
     ├── lib.rs                            # tray, single-instance, DB init, commands, deep link, WSDL fetch state, keyring plugin
-    ├── db.rs                             # schema, editor/settings CRUD, shared_uploads CRUD, WSDL schema
+    ├── db/                               # schema, editor/settings CRUD, shared_uploads CRUD, WSDL schema
+    │   ├── mod.rs                        # core: AppDb, schema/ensure_column, CRUD fn; `#[cfg(test)] pub(crate) mod dbtests;`
+    │   └── dbtests.rs                    # #[cfg(test)] zone moved out of db.rs (budget, ≤700): 15 #[test] + helpers
     ├── processor.rs                      # large-file XML/JSON processing
-    ├── rest.rs                           # REST projects/requests persistence, multipart encoding, execution, cancellation
+    ├── rest/                             # REST projects/requests persistence, multipart encoding, execution, cancellation
+    │   ├── mod.rs                        # core (~491): Rest* structs, DEFAULT_USER_AGENT, cmd_* wrappers (Tauri __cmd__ artifacts live here), pub(crate) use leaves
+    │   ├── body.rs                       # multipart body encode + dump
+    │   ├── content.rs                    # body/content-type resolution, language detection
+    │   ├── db.rs                         # SQLite CRUD for rest_projects/requests/* tables
+    │   ├── dbtests.rs                    # #[cfg(test)] leaf (13 #[test])
+    │   ├── httptests.rs                  # #[cfg(test)] leaf (16 #[test], raw dumps/status line/masked length)
+    │   ├── prepare.rs                    # prepare_call, resolve_body, headers, substitution gates
+    │   ├── resttests.rs                  # #[cfg(test)] leaf (13 #[test])
+    │   ├── subst.rs                      # {{ name }} substitution + masked/mirror helpers (rest-side; crate-level vars.rs stays crate-level, no `mod vars` leaf — E0255)
+    │   ├── tabs.rs                       # request/multipart/response tab codes + normalizers
+    │   └── url.rs                        # normalize_rest_url, query/cookie builders, RFC validation
     ├── share.rs                          # interfaces, deep link, upload/viewer commands, server state
     ├── vars.rs                           # global-variable CRUD, keyring secret store, `{{ name }}` scanner and substitution
     ├── update.rs                         # restart_app command used outside Windows after an update installs
