@@ -1,32 +1,10 @@
-export interface EditorStateRecord {
-	tool_key: string;
-	content: string;
-	indent: number;
-	opt_format: boolean;
-	opt_unescape: boolean;
-}
-
-export interface ProcessFileRequest {
-	input_path: string;
-	output_path: string;
-	mode: 'xml' | 'json';
-	indent: number;
-	do_format: boolean;
-	do_unescape: boolean;
-	do_escape: boolean;
-}
-
-export interface ProcessFileResult {
-	output_path: string;
-	bytes_in: number;
-	bytes_out: number;
-}
+import { invokeCommand, isTauriRuntime } from './ipc';
+import type { EditorStateRecord, ProcessFileRequest, ProcessFileResult } from '$lib/types';
+export type { EditorStateRecord, ProcessFileRequest, ProcessFileResult } from '$lib/types';
+export { isTauriRuntime, invokeCommand };
 
 const EDITOR_PREFIX = 'devtools.editor.';
 const SETTING_PREFIX = 'devtools.setting.';
-
-import { invokeCommand, isTauriRuntime } from './ipc';
-export { isTauriRuntime, invokeCommand };
 
 function readLocal<T>(key: string): T | null {
 	if (typeof window === 'undefined') return null;
