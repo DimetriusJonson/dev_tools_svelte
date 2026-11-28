@@ -907,7 +907,7 @@ Feature mapping template:
 - No unbounded in-memory diff for large files.
 - Theme and locale remain `localStorage`-based unless persistence is explicitly redesigned.
 
-## 10. Structure (после рефакторинга, 2026-11-28)
+## 10. Structure (после рефакторинга, 2026-11-29)
 
 Эта секция дополняет карту в §3; файл теперь авторитетнее §3 там, где они расходятся.
 
