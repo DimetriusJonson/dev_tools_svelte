@@ -287,9 +287,7 @@ pub(crate) fn build_dom(source: &str) -> Result<XmlDom, String> {
         return Err("malformed: document has more than one root element".to_string());
     }
     if !open.is_empty() {
-        return Err(
-            "malformed: an element was left open at the end of the document".to_string()
-        );
+        return Err("malformed: an element was left open at the end of the document".to_string());
     }
 
     Ok(XmlDom {
@@ -785,7 +783,7 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
-    use axum::{Router, routing::get};
+    use axum::{routing::get, Router};
     use tokio::net::TcpListener;
     use tokio::sync::oneshot;
 
@@ -1074,7 +1072,10 @@ mod tests {
                 "<wsdl:binding name=\"PeopleBinding\" type=\"tns:PeoplePortType\">\n      <soap:address location=\"http://127.0.0.1:9000/soap\"/>",
             );
         let parsed = parse_wsdl(&source).unwrap();
-        assert_eq!(first_operation(&parsed).endpoints[0].url, "http://127.0.0.1:9000/soap");
+        assert_eq!(
+            first_operation(&parsed).endpoints[0].url,
+            "http://127.0.0.1:9000/soap"
+        );
     }
 
     #[test]
@@ -1089,8 +1090,14 @@ mod tests {
                 "<soap12:operation soapAction=\"urn:GetPerson\" style=\"document\"/>",
             );
         let parsed = parse_wsdl(&source).unwrap();
-        assert_eq!(first_operation(&parsed).endpoints[0].soap_version, SOAP_VERSION_12);
-        assert_eq!(first_operation(&parsed).endpoints[0].soap_action, "urn:GetPerson");
+        assert_eq!(
+            first_operation(&parsed).endpoints[0].soap_version,
+            SOAP_VERSION_12
+        );
+        assert_eq!(
+            first_operation(&parsed).endpoints[0].soap_action,
+            "urn:GetPerson"
+        );
     }
 
     #[test]
@@ -1100,7 +1107,10 @@ mod tests {
             "<wsdl:port name=\"BadPort\" binding=\"tns:PeopleBinding\">\n    </wsdl:port>\n    <wsdl:port name=\"PeoplePort\" binding=\"tns:PeopleBinding\">\n      <soap:address location=\"http://127.0.0.1:9000/soap\"/>\n    </wsdl:port>",
         );
         let parsed = parse_wsdl(&source).unwrap();
-        assert_eq!(parsed.warnings, vec!["no-address:PeopleService::BadPort".to_string()]);
+        assert_eq!(
+            parsed.warnings,
+            vec!["no-address:PeopleService::BadPort".to_string()]
+        );
     }
 
     #[test]
@@ -1139,7 +1149,10 @@ mod tests {
             "<wsdl:message name=\"GetPersonInput\">\n    <wsdl:part name=\"head\" element=\"tns:GetPerson\"/>\n    <wsdl:part name=\"body\" element=\"tns:GetPersonResponse\"/>\n  </wsdl:message>",
         );
         let parsed = parse_wsdl(&source).unwrap();
-        assert_eq!(first_operation(&parsed).input_element, "tns:GetPersonResponse");
+        assert_eq!(
+            first_operation(&parsed).input_element,
+            "tns:GetPersonResponse"
+        );
     }
 
     #[test]
@@ -1193,16 +1206,19 @@ mod tests {
         tokio::spawn(async move {
             let _ = axum::serve(
                 listener,
-                Router::new().route("/", get(move || {
-                    let length = body.len().to_string();
-                    let body = Arc::clone(&body);
-                    async move {
-                        (
-                            [(axum::http::header::CONTENT_LENGTH, length)],
-                            body.to_vec(),
-                        )
-                    }
-                })),
+                Router::new().route(
+                    "/",
+                    get(move || {
+                        let length = body.len().to_string();
+                        let body = Arc::clone(&body);
+                        async move {
+                            (
+                                [(axum::http::header::CONTENT_LENGTH, length)],
+                                body.to_vec(),
+                            )
+                        }
+                    }),
+                ),
             )
             .await;
         });
@@ -1223,15 +1239,21 @@ mod tests {
         tokio::spawn(async move {
             let _ = axum::serve(
                 listener,
-                Router::new().route("/", get(move || {
-                    let body = Arc::clone(&body);
-                    async move {
-                        let (mut parts, _) = axum::http::Response::new(()).into_parts();
-                        parts.status = axum::http::StatusCode::OK;
-                        parts.headers.clear();
-                        axum::response::Response::from_parts(parts, axum::body::Body::from(body.to_vec()))
-                    }
-                })),
+                Router::new().route(
+                    "/",
+                    get(move || {
+                        let body = Arc::clone(&body);
+                        async move {
+                            let (mut parts, _) = axum::http::Response::new(()).into_parts();
+                            parts.status = axum::http::StatusCode::OK;
+                            parts.headers.clear();
+                            axum::response::Response::from_parts(
+                                parts,
+                                axum::body::Body::from(body.to_vec()),
+                            )
+                        }
+                    }),
+                ),
             )
             .await;
         });

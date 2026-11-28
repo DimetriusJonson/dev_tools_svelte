@@ -1668,7 +1668,10 @@ mod tests {
         let xml = occurs_template();
         assert!(xml.contains("  <tns:Required>?</tns:Required>"), "{xml}");
         assert!(xml.contains("    <tns:Code>?</tns:Code>"), "{xml}");
-        assert!(xml.contains("  <tns:Optional>?</tns:Optional> <!--Optional-->"), "{xml}");
+        assert!(
+            xml.contains("  <tns:Optional>?</tns:Optional> <!--Optional-->"),
+            "{xml}"
+        );
         build_dom(&xml).expect("the cardinality template is well-formed markup");
         for line in xml.lines() {
             assert!(line.matches("<!--").count() <= 1, "nested markers: {line}");
@@ -1779,7 +1782,10 @@ mod tests {
             xml.find("ns1:FlightRef").expect("nested body field") > body,
             "{xml}"
         );
-        assert!(xml.contains("      <ns1:FlightRef>?</ns1:FlightRef> <!--Optional-->"), "{xml}");
+        assert!(
+            xml.contains("      <ns1:FlightRef>?</ns1:FlightRef> <!--Optional-->"),
+            "{xml}"
+        );
     }
 
     #[test]
@@ -2293,7 +2299,10 @@ mod tests {
         let xml = template_for(source, "http://example.com/refs", "Root");
         assert_eq!(xml.matches("<ns1:Item").count(), 2, "{xml}");
         // `minOccurs="0"` on the reference says the copies may go.
-        assert!(xml.contains("  <ns1:Item>?</ns1:Item> <!--Optional-->"), "{xml}");
+        assert!(
+            xml.contains("  <ns1:Item>?</ns1:Item> <!--Optional-->"),
+            "{xml}"
+        );
         let _ = build_dom(&xml);
     }
 }

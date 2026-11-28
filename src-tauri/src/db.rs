@@ -695,12 +695,17 @@ mod tests {
         init_schema(&connection).expect("migrate again");
 
         let mut statement = connection
-            .prepare("SELECT response_status_line FROM wsdl_operation_state WHERE operation_id = 'op'")
+            .prepare(
+                "SELECT response_status_line FROM wsdl_operation_state WHERE operation_id = 'op'",
+            )
             .expect("migrated column");
         let line: Option<String> = statement
             .query_row([], |row| row.get(0))
             .expect("legacy row");
-        assert_eq!(line, None, "the stored SOAP answer survives without a status line");
+        assert_eq!(
+            line, None,
+            "the stored SOAP answer survives without a status line"
+        );
     }
 
     #[test]

@@ -1567,11 +1567,7 @@ async fn load_request_values(
     let handle = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let connection = database.conn.lock().map_err(|error| error.to_string())?;
-        vars::load_values(
-            &connection,
-            &vars::KeyringSecrets::new(handle),
-            &names
-        )
+        vars::load_values(&connection, &vars::KeyringSecrets::new(handle), &names)
     })
     .await
     .map_err(|error| error.to_string())?
@@ -1640,9 +1636,20 @@ fn prepare_call(
         wire: masked_resolved.dump.as_bytes().to_vec(),
         dump: masked_resolved.dump.clone(),
     };
-    let prepared = prepare_headers(&real_url, &real_headers, &resolved, body_type, boundary.as_deref());
-    let dump_headers =
-        prepare_headers(&masked_url, &masked_headers, &dump_body, body_type, boundary.as_deref());
+    let prepared = prepare_headers(
+        &real_url,
+        &real_headers,
+        &resolved,
+        body_type,
+        boundary.as_deref(),
+    );
+    let dump_headers = prepare_headers(
+        &masked_url,
+        &masked_headers,
+        &dump_body,
+        body_type,
+        boundary.as_deref(),
+    );
     let wire_headers = prepared
         .iter()
         .filter(|header| {
@@ -1801,8 +1808,10 @@ pub async fn cmd_execute_rest_request(
     let form = form.unwrap_or_default();
     let multipart = multipart.unwrap_or_default();
     let files = files.unwrap_or_default();
-    let values = load_request_values(&db, &app, &url, &headers, &body, &body_type, &form, &multipart)
-        .await?;
+    let values = load_request_values(
+        &db, &app, &url, &headers, &body, &body_type, &form, &multipart,
+    )
+    .await?;
     let PreparedCall {
         method,
         url,
@@ -1810,15 +1819,7 @@ pub async fn cmd_execute_rest_request(
         body: request_body,
         raw_request,
     } = prepare_call(
-        &method,
-        &url,
-        &headers,
-        &body,
-        &body_type,
-        &form,
-        &multipart,
-        &files,
-        &values,
+        &method, &url, &headers, &body, &body_type, &form, &multipart, &files, &values,
     )?;
     let client = build_client()?;
     let (cancel_id, receiver) = cancel.begin();
@@ -1925,18 +1926,12 @@ pub async fn cmd_download_rest_response(
     let form = form.unwrap_or_default();
     let multipart = multipart.unwrap_or_default();
     let files = files.unwrap_or_default();
-    let values = load_request_values(&db, &app, &url, &headers, &body, &body_type, &form, &multipart)
-        .await?;
+    let values = load_request_values(
+        &db, &app, &url, &headers, &body, &body_type, &form, &multipart,
+    )
+    .await?;
     let call = prepare_call(
-        &method,
-        &url,
-        &headers,
-        &body,
-        &body_type,
-        &form,
-        &multipart,
-        &files,
-        &values,
+        &method, &url, &headers, &body, &body_type, &form, &multipart, &files, &values,
     )?;
     let client = build_client()?;
     let mut builder = client.request(call.method.clone(), call.url.clone());
@@ -2290,7 +2285,11 @@ mod tests {
         // The stored dump is the redacted text: its content-length describes that text,
         // not the wire body (whose length would leak the file size). 299 bytes of framing
         // and payload become a much shorter marker dump.
-        let body_start = call.raw_request.find("\r\n\r\n").map(|index| index + 4).unwrap_or(0);
+        let body_start = call
+            .raw_request
+            .find("\r\n\r\n")
+            .map(|index| index + 4)
+            .unwrap_or(0);
         let dump_text = &call.raw_request[body_start..];
         let declared_length = call
             .raw_request
@@ -2795,10 +2794,7 @@ mod tests {
         .expect("prepared call");
 
         assert_eq!(call.url.to_string(), "https://example.com/api?a=s3cret");
-        assert_eq!(
-            call.body,
-            "{\"token\":\"s3cret\"}".as_bytes().to_vec()
-        );
+        assert_eq!(call.body, "{\"token\":\"s3cret\"}".as_bytes().to_vec());
         assert!(call
             .headers
             .iter()
@@ -3055,7 +3051,11 @@ mod tests {
         // shows, and never the file payload: the declared length matches the whole dump
         // text (whose multipart framing contains a blank line, so split on the first one).
         assert!(call.raw_request.contains("content-length: "));
-        let body_start = call.raw_request.find("\r\n\r\n").map(|index| index + 4).unwrap_or(0);
+        let body_start = call
+            .raw_request
+            .find("\r\n\r\n")
+            .map(|index| index + 4)
+            .unwrap_or(0);
         let dump_text = &call.raw_request[body_start..];
         let declared_length = call
             .raw_request
@@ -3125,10 +3125,7 @@ mod tests {
             &values,
         )
         .expect("prepared call");
-        assert!(call
-            .headers
-            .iter()
-            .any(|(_, value)| value == "Bearer a\tb"));
+        assert!(call.headers.iter().any(|(_, value)| value == "Bearer a\tb"));
     }
 
     #[test]
@@ -3232,7 +3229,11 @@ mod tests {
         // disagree with the bytes the dump actually prints.
         // The stored dump is the redacted text: its content-length describes that whole
         // text, not the wire body (whose length would leak the file size).
-        let body_start = call.raw_request.find("\r\n\r\n").map(|index| index + 4).unwrap_or(0);
+        let body_start = call
+            .raw_request
+            .find("\r\n\r\n")
+            .map(|index| index + 4)
+            .unwrap_or(0);
         let dump_text = &call.raw_request[body_start..];
         let declared = call
             .raw_request
@@ -3263,8 +3264,11 @@ mod tests {
     fn save_rest_response_stores_an_empty_status_line_as_null() {
         let connection = memory_db();
         let created = create_rest_request(&connection, &simple_draft("Status")).expect("request");
-        save_rest_response(&connection, &created.id, "{}", &[], "POST /s HTTP/1.1", "").expect("save");
-        let stored = read_rest_request(&connection, &created.id).expect("read").expect("present");
+        save_rest_response(&connection, &created.id, "{}", &[], "POST /s HTTP/1.1", "")
+            .expect("save");
+        let stored = read_rest_request(&connection, &created.id)
+            .expect("read")
+            .expect("present");
         assert_eq!(stored.response_status_line, None);
         assert_eq!(stored.response_body.as_deref(), Some("{}"));
     }
@@ -3327,7 +3331,10 @@ mod tests {
     fn content_type_for_path_maps_known_extensions_and_falls_back() {
         assert_eq!(content_type_for_path(Path::new("report.csv")), "text/csv");
         assert_eq!(content_type_for_path(Path::new("photo.png")), "image/png");
-        assert_eq!(content_type_for_path(Path::new("data")), "application/octet-stream");
+        assert_eq!(
+            content_type_for_path(Path::new("data")),
+            "application/octet-stream"
+        );
     }
 
     #[test]
@@ -3366,7 +3373,11 @@ mod tests {
         .expect("prepared call");
         // The dump is a redacted artifact: a length of the real body would say how long
         // the secret is, and it would not match the masked text printed below it.
-        let body_start = call.raw_request.find("\r\n\r\n").map(|index| index + 4).unwrap_or(0);
+        let body_start = call
+            .raw_request
+            .find("\r\n\r\n")
+            .map(|index| index + 4)
+            .unwrap_or(0);
         let masked_text = &call.raw_request[body_start..];
         let masked = format!("{{\"token\":\"{}\"}}", vars::SECRET_MASK);
         assert_eq!(

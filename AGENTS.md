@@ -875,3 +875,33 @@ Feature mapping template:
 - No `tauri-plugin-sql`; SQLite is owned by `rusqlite`.
 - No unbounded in-memory diff for large files.
 - Theme and locale remain `localStorage`-based unless persistence is explicitly redesigned.
+
+## 10. Structure (после рефакторинга, 2026-11-28)
+
+Эта секция дополняет карту в §3; файл теперь авторитетнее §3 там, где они расходятся.
+
+Конфигурация: `.editorconfig`, `.nvmrc` (24), `src-tauri/rustfmt.toml` (`edition=2021`,
+`max_width=100`), `src-tauri/clippy.toml`. Тест-конфиг Vitest живёт в `vite.config.ts` (блок `test`,
+`setupFiles: ['./src/test/setup.ts']`); отдельный `vitest.config.ts` не заводили, чтобы не терять
+`sveltekit()`-плагин, который резолвит `$app/*`. Скрипты: добавлен `test:coverage`
+(`vitest run --coverage`, `@vitest/coverage-v8`), `test:watch`/`check:watch` прежние.
+
+`src/lib/features/` — feature-first дерево (каждая строка «фича → Page/компоненты/page.svelte.ts/тест»):
+`formatter`, `url`, `compare`, `share`, `view`, `rest`, `wsdl`, `global-vars`.
+`src/routes/<name>/+page.svelte` — адаптер ≤ ~20 строк, монтирует фичу (`<RestPage />` и т.п.).
+Компоненты фич уехали из `src/lib/components/`: `XmlJsonFormatter` → `features/formatter/FormatterPage`
+(+ тест), `RestExplorer` → `features/rest/components/`, `WsdlExplorer` → `features/wsdl/components/`
+(+ тест; относительный импорт `./WsdlExplorer.svelte` в его тесте не менялся). Переиспользуемые
+компоненты (`CodeMirrorEditor`, `Icon`, `Navbar`, `Toaster`, `UpdateBanner`, `PropertyEditor`,
+`PropertyFilesEditor`) остаются в `src/lib/components/`. Тесты компонентов монтируют адаптер через
+`routes/<name>/page.test.ts`; юнит-тесты — рядом с модулем в `features/`.
+`src/lib/test-setup.ts` → `src/test/setup.ts` (+ `setup.test.ts`).
+`src/app.d.ts` — глобальные типы (`Window.__TAURI_INTERNALS__`).
+
+Rust: `cargo fmt` применён ко всему дереву (`reorder_imports`, width 100); `cargo fmt --check`
+включается в preflight. Доменное разбиение `rest.rs`/`vars.rs`/`share.rs`/`processor.rs`/`db.rs`,
+перенос `cmd_*` в `commands/` и вычищение `utils/rest.ts` на домены — отдельным проходом (ДОП: не
+сделано в этом коммите; миграции схемы не выполнялись).
+
+Документация: `doc/` → `docs/` (`features/`, `assets/screenshots/`, `adr/0001-feature-first.md`,
+`README.md`-индекс). `AGENTS.md` остаётся инженерным контрактом, `README.md` — продуктовым.

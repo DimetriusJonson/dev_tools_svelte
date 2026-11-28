@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MemoryStorage } from './test-setup';
+import { MemoryStorage } from './setup';
 
 describe('test environment', () => {
 	it('exposes a usable localStorage on any Node version', () => {

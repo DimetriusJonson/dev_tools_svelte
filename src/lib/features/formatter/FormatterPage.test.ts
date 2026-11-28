@@ -1,7 +1,7 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { get } from 'svelte/store';
 import { beforeAll, afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import XmlJsonFormatter from './XmlJsonFormatter.svelte';
+import XmlJsonFormatter from './FormatterPage.svelte';
 import { draftShare } from '$lib/stores/share';
 import { formatContent } from '$lib/utils/formatters';
 import { setLocale } from '$lib/stores/i18n';

@@ -263,7 +263,13 @@ pub fn load_values(
             .query_row(
                 "SELECT id, secure, value FROM global_vars WHERE name = ?1 COLLATE NOCASE",
                 params![name],
-                |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)? != 0, row.get::<_, String>(2)?)),
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, i64>(1)? != 0,
+                        row.get::<_, String>(2)?,
+                    ))
+                },
             )
             .optional()
             .map_err(|error| error.to_string())?;
@@ -292,14 +298,24 @@ fn find_row(conn: &Connection, id: &str) -> Result<Option<(String, bool, String)
     conn.query_row(
         "SELECT name, secure, value FROM global_vars WHERE id = ?1",
         params![id],
-        |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)? != 0, row.get::<_, String>(2)?)),
+        |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, i64>(1)? != 0,
+                row.get::<_, String>(2)?,
+            ))
+        },
     )
     .optional()
     .map_err(|error| error.to_string())
 }
 
 /// A name already taken by another row, ignoring case.
-fn duplicate_name(conn: &Connection, name: &str, except_id: &str) -> Result<Option<String>, String> {
+fn duplicate_name(
+    conn: &Connection,
+    name: &str,
+    except_id: &str,
+) -> Result<Option<String>, String> {
     let taken = conn
         .query_row(
             "SELECT name FROM global_vars WHERE name = ?1 COLLATE NOCASE AND id != ?2",
@@ -486,7 +502,7 @@ fn read_one(conn: &Connection, id: &str) -> Result<GlobalVar, String> {
                 created_at: row.get::<_, String>(4)?,
                 updated_at: row.get::<_, String>(5)?,
             })
-        }
+        },
     )
     .optional()
     .map_err(|error| error.to_string())?
@@ -606,7 +622,9 @@ pub fn reveal(conn: &Connection, secrets: &dyn SecretStore, id: &str) -> Result<
 }
 
 #[tauri::command(rename = "list_global_vars", rename_all = "snake_case")]
-pub fn cmd_list_global_vars(db: tauri::State<'_, crate::db::AppDb>) -> Result<Vec<GlobalVar>, String> {
+pub fn cmd_list_global_vars(
+    db: tauri::State<'_, crate::db::AppDb>,
+) -> Result<Vec<GlobalVar>, String> {
     let connection = db.conn.lock().map_err(|error| error.to_string())?;
     list(&connection)
 }
@@ -623,7 +641,11 @@ pub fn cmd_create_global_var(
     create(
         &connection,
         &KeyringSecrets { app },
-        &GlobalVarInput { name, secure, value },
+        &GlobalVarInput {
+            name,
+            secure,
+            value,
+        },
     )
 }
 
@@ -641,7 +663,11 @@ pub fn cmd_update_global_var(
         &connection,
         &KeyringSecrets { app },
         &id,
-        &GlobalVarInput { name, secure, value },
+        &GlobalVarInput {
+            name,
+            secure,
+            value,
+        },
     )
 }
 
@@ -727,8 +753,12 @@ mod tests {
     fn creates_and_lists_a_plain_variable() {
         let conn = memory_db();
         let secrets = MemorySecrets::new();
-        let created = create(&conn, &secrets, &input("base", false, Some("https://example.com")))
-            .expect("created");
+        let created = create(
+            &conn,
+            &secrets,
+            &input("base", false, Some("https://example.com")),
+        )
+        .expect("created");
         assert_eq!(created.name, "base");
         assert!(!created.secure);
         assert_eq!(created.value.as_deref(), Some("https://example.com"));
@@ -739,42 +769,64 @@ mod tests {
     fn a_secure_variable_keeps_no_value_in_sqlite() {
         let conn = memory_db();
         let secrets = MemorySecrets::new();
-        let created = create(&conn, &secrets, &input("token", true, Some("s3cret")))
-            .expect("created");
+        let created =
+            create(&conn, &secrets, &input("token", true, Some("s3cret"))).expect("created");
         assert!(created.secure);
         assert_eq!(created.value, None);
 
         let stored: String = conn
-            .query_row("SELECT value FROM global_vars WHERE id = ?1", params![created.id], |row| row.get(0))
+            .query_row(
+                "SELECT value FROM global_vars WHERE id = ?1",
+                params![created.id],
+                |row| row.get(0),
+            )
             .expect("stored value");
         assert_eq!(stored, "");
         assert_eq!(secrets.len(), 1);
-        assert_eq!(secrets.get(&created.id).expect("secret").as_deref(), Some("s3cret"));
+        assert_eq!(
+            secrets.get(&created.id).expect("secret").as_deref(),
+            Some("s3cret")
+        );
     }
 
     #[test]
     fn updating_a_secure_variable_writes_the_keyring_only() {
         let conn = memory_db();
         let secrets = MemorySecrets::new();
-        let created = create(&conn, &secrets, &input("token", true, Some("first"))).expect("created");
-        let updated = update(&conn, &secrets, &created.id, &input("token", true, Some("second")))
-            .expect("updated");
+        let created =
+            create(&conn, &secrets, &input("token", true, Some("first"))).expect("created");
+        let updated = update(
+            &conn,
+            &secrets,
+            &created.id,
+            &input("token", true, Some("second")),
+        )
+        .expect("updated");
         assert_eq!(updated.value, None);
-        assert_eq!(secrets.get(&created.id).expect("secret").as_deref(), Some("second"));
+        assert_eq!(
+            secrets.get(&created.id).expect("secret").as_deref(),
+            Some("second")
+        );
     }
 
     #[test]
     fn plain_to_secure_moves_the_value_and_secure_to_plain_moves_it_back() {
         let conn = memory_db();
         let secrets = MemorySecrets::new();
-        let created = create(&conn, &secrets, &input("key", false, Some("value"))).expect("created");
+        let created =
+            create(&conn, &secrets, &input("key", false, Some("value"))).expect("created");
 
-        let secured = update(&conn, &secrets, &created.id, &input("key", true, None)).expect("secure");
+        let secured =
+            update(&conn, &secrets, &created.id, &input("key", true, None)).expect("secure");
         assert!(secured.secure);
         assert_eq!(secured.value, None);
-        assert_eq!(secrets.get(&created.id).expect("secret").as_deref(), Some("value"));
+        assert_eq!(
+            secrets.get(&created.id).expect("secret").as_deref(),
+            Some("value")
+        );
 
-        let unsecured = update(&conn, &secrets, &created.id, &input("key", false, None)).expect("plain");
+        let unsecured =
+            update(&conn, &secrets, &created.id, &input("key", false, None)).expect("plain");
         assert!(!unsecured.secure);
         assert_eq!(unsecured.value.as_deref(), Some("value"));
         assert_eq!(secrets.len(), 0);
@@ -784,18 +836,24 @@ mod tests {
     fn renaming_does_not_touch_the_keyring_account() {
         let conn = memory_db();
         let secrets = MemorySecrets::new();
-        let created = create(&conn, &secrets, &input("token", true, Some("s3cret"))).expect("created");
-        let renamed = update(&conn, &secrets, &created.id, &input("Token", true, None)).expect("renamed");
+        let created =
+            create(&conn, &secrets, &input("token", true, Some("s3cret"))).expect("created");
+        let renamed =
+            update(&conn, &secrets, &created.id, &input("Token", true, None)).expect("renamed");
         assert_eq!(renamed.name, "Token");
         assert_eq!(secrets.len(), 1);
-        assert_eq!(secrets.get(&created.id).expect("secret").as_deref(), Some("s3cret"));
+        assert_eq!(
+            secrets.get(&created.id).expect("secret").as_deref(),
+            Some("s3cret")
+        );
     }
 
     #[test]
     fn deleting_a_secure_variable_removes_the_secret() {
         let conn = memory_db();
         let secrets = MemorySecrets::new();
-        let created = create(&conn, &secrets, &input("token", true, Some("s3cret"))).expect("created");
+        let created =
+            create(&conn, &secrets, &input("token", true, Some("s3cret"))).expect("created");
         delete(&conn, &secrets, &created.id).expect("deleted");
         assert_eq!(secrets.len(), 0);
         assert!(list(&conn).expect("list").is_empty());
@@ -817,9 +875,15 @@ mod tests {
     fn secure_to_plain_with_a_revealed_value_writes_that_value() {
         let conn = memory_db();
         let secrets = MemorySecrets::new();
-        let created = create(&conn, &secrets, &input("token", true, Some("s3cret"))).expect("created");
-        let moved = update(&conn, &secrets, &created.id, &input("token", false, Some("typed")))
-            .expect("moved");
+        let created =
+            create(&conn, &secrets, &input("token", true, Some("s3cret"))).expect("created");
+        let moved = update(
+            &conn,
+            &secrets,
+            &created.id,
+            &input("token", false, Some("typed")),
+        )
+        .expect("moved");
         assert_eq!(moved.value.as_deref(), Some("typed"));
         assert_eq!(secrets.len(), 0);
     }
@@ -828,9 +892,15 @@ mod tests {
     fn secure_to_plain_with_an_empty_value_leaves_the_column_empty() {
         let conn = memory_db();
         let secrets = MemorySecrets::new();
-        let created = create(&conn, &secrets, &input("token", true, Some("s3cret"))).expect("created");
-        let moved = update(&conn, &secrets, &created.id, &input("token", false, Some("")))
-            .expect("moved");
+        let created =
+            create(&conn, &secrets, &input("token", true, Some("s3cret"))).expect("created");
+        let moved = update(
+            &conn,
+            &secrets,
+            &created.id,
+            &input("token", false, Some("")),
+        )
+        .expect("moved");
         assert_eq!(moved.value.as_deref(), Some(""));
         assert_eq!(secrets.len(), 0);
     }
@@ -848,9 +918,18 @@ mod tests {
     fn an_invalid_name_is_refused() {
         let conn = memory_db();
         let secrets = MemorySecrets::new();
-        assert_eq!(create(&conn, &secrets, &input("a b", false, None)).unwrap_err(), "invalid-name:a b");
-        assert_eq!(create(&conn, &secrets, &input("", false, None)).unwrap_err(), "invalid-name:");
-        assert_eq!(create(&conn, &secrets, &input("1x", false, None)).unwrap_err(), "invalid-name:1x");
+        assert_eq!(
+            create(&conn, &secrets, &input("a b", false, None)).unwrap_err(),
+            "invalid-name:a b"
+        );
+        assert_eq!(
+            create(&conn, &secrets, &input("", false, None)).unwrap_err(),
+            "invalid-name:"
+        );
+        assert_eq!(
+            create(&conn, &secrets, &input("1x", false, None)).unwrap_err(),
+            "invalid-name:1x"
+        );
     }
 
     #[test]
@@ -885,21 +964,39 @@ mod tests {
 
         let secure = create(&conn, &secrets, &input("token", true, Some("first"))).expect("secure");
         assert_eq!(
-            update(&conn, &secrets, &secure.id, &input("token", true, Some(&long))).unwrap_err(),
+            update(
+                &conn,
+                &secrets,
+                &secure.id,
+                &input("token", true, Some(&long))
+            )
+            .unwrap_err(),
             "secret-too-large"
         );
-        assert_eq!(secrets.get(&secure.id).expect("secret").as_deref(), Some("first"));
+        assert_eq!(
+            secrets.get(&secure.id).expect("secret").as_deref(),
+            Some("first")
+        );
 
         let plain = create(&conn, &secrets, &input("base", false, Some("x"))).expect("plain");
         assert_eq!(
-            update(&conn, &secrets, &plain.id, &input("base", true, Some(&long))).unwrap_err(),
+            update(
+                &conn,
+                &secrets,
+                &plain.id,
+                &input("base", true, Some(&long))
+            )
+            .unwrap_err(),
             "secret-too-large"
         );
         assert_eq!(secrets.len(), 1);
         assert_eq!(
-            conn
-                .query_row("SELECT value FROM global_vars WHERE id = ?1", params![plain.id], |row| row.get::<_, String>(0))
-                .expect("stored"),
+            conn.query_row(
+                "SELECT value FROM global_vars WHERE id = ?1",
+                params![plain.id],
+                |row| row.get::<_, String>(0)
+            )
+            .expect("stored"),
             "x"
         );
     }
@@ -910,10 +1007,12 @@ mod tests {
         let conn = memory_db();
         let secrets = MemorySecrets::new();
         let long = "a".repeat(MAX_SECRET_CHARS + 1);
-        let created = create(&conn, &secrets, &input("token", true, Some("short"))).expect("secure");
+        let created =
+            create(&conn, &secrets, &input("token", true, Some("short"))).expect("secure");
         secrets.set(&created.id, &long).expect("secret");
 
-        let moved = update(&conn, &secrets, &created.id, &input("token", false, None)).expect("moved");
+        let moved =
+            update(&conn, &secrets, &created.id, &input("token", false, None)).expect("moved");
         assert!(!moved.secure);
         assert_eq!(moved.value.as_deref(), Some(long.as_str()));
         assert_eq!(secrets.len(), 0);
@@ -923,9 +1022,13 @@ mod tests {
     fn list_never_answers_a_secure_value_but_reveal_does() {
         let conn = memory_db();
         let secrets = MemorySecrets::new();
-        let created = create(&conn, &secrets, &input("token", true, Some("s3cret"))).expect("created");
+        let created =
+            create(&conn, &secrets, &input("token", true, Some("s3cret"))).expect("created");
         assert_eq!(list(&conn).expect("list")[0].value, None);
-        assert_eq!(reveal(&conn, &secrets, &created.id).expect("reveal"), "s3cret");
+        assert_eq!(
+            reveal(&conn, &secrets, &created.id).expect("reveal"),
+            "s3cret"
+        );
     }
 
     #[test]
@@ -935,15 +1038,23 @@ mod tests {
         create(&conn, &secrets, &input("zeta", false, Some("1"))).expect("zeta");
         create(&conn, &secrets, &input("Alpha", false, Some("2"))).expect("alpha");
         create(&conn, &secrets, &input("beta", false, Some("3"))).expect("beta");
-        let names: Vec<String> = list(&conn).expect("list").into_iter().map(|var| var.name).collect();
-        assert_eq!(names, vec!["Alpha".to_string(), "beta".to_string(), "zeta".to_string()]);
+        let names: Vec<String> = list(&conn)
+            .expect("list")
+            .into_iter()
+            .map(|var| var.name)
+            .collect();
+        assert_eq!(
+            names,
+            vec!["Alpha".to_string(), "beta".to_string(), "zeta".to_string()]
+        );
     }
 
     #[test]
     fn load_values_reports_a_missing_secret_and_an_unknown_name() {
         let conn = memory_db();
         let secrets = MemorySecrets::new();
-        let created = create(&conn, &secrets, &input("token", true, Some("s3cret"))).expect("created");
+        let created =
+            create(&conn, &secrets, &input("token", true, Some("s3cret"))).expect("created");
         conn.execute("DELETE FROM global_vars WHERE id = ?1", params![created.id])
             .expect("delete");
         assert_eq!(
@@ -964,12 +1075,8 @@ mod tests {
         let secrets = MemorySecrets::new();
         create(&conn, &secrets, &input("base", false, Some("https://a"))).expect("plain");
         create(&conn, &secrets, &input("token", true, Some("s3cret"))).expect("secure");
-        let values = load_values(
-            &conn,
-            &secrets,
-            &["base".to_string(), "token".to_string()],
-        )
-        .expect("values");
+        let values = load_values(&conn, &secrets, &["base".to_string(), "token".to_string()])
+            .expect("values");
         assert_eq!(values.real.get("base").unwrap(), "https://a");
         assert_eq!(values.masked.get("base").unwrap(), "https://a");
         assert_eq!(values.real.get("token").unwrap(), "s3cret");
@@ -984,7 +1091,11 @@ mod tests {
         let values = load_values(
             &conn,
             &secrets,
-            &["token".to_string(), "TOKEN".to_string(), "Token".to_string()],
+            &[
+                "token".to_string(),
+                "TOKEN".to_string(),
+                "Token".to_string(),
+            ],
         )
         .expect("values");
         assert_eq!(values.real.len(), 1);
@@ -998,7 +1109,10 @@ mod tests {
         values.insert("other".to_string(), "{{token}}".to_string());
 
         assert_eq!(substitute("{{ token }}", &values).unwrap(), "s3cret");
-        assert_eq!(substitute("Bearer {{TOKEN}} and {{token}}", &values).unwrap(), "Bearer s3cret and s3cret");
+        assert_eq!(
+            substitute("Bearer {{TOKEN}} and {{token}}", &values).unwrap(),
+            "Bearer s3cret and s3cret"
+        );
         // A value is never rescanned, so `other` stays literal.
         assert_eq!(substitute("{{other}}", &values).unwrap(), "{{token}}");
     }
@@ -1016,7 +1130,10 @@ mod tests {
     #[test]
     fn an_unknown_template_is_an_error() {
         let values = HashMap::new();
-        assert_eq!(substitute("{{missing}}", &values).unwrap_err(), "unknown-var:missing");
+        assert_eq!(
+            substitute("{{missing}}", &values).unwrap_err(),
+            "unknown-var:missing"
+        );
     }
 
     #[test]
@@ -1037,22 +1154,36 @@ mod tests {
         assert_eq!(replaced.query_pairs().nth(0).unwrap().1, "hello world");
         assert_eq!(replaced.path(), "/path");
         // The rebuilt query uses the form encoding, so a space in a value becomes `+`.
-        assert_eq!(replaced.to_string(), "https://example.com/path?x=hello+world&y=1");
+        assert_eq!(
+            replaced.to_string(),
+            "https://example.com/path?x=hello+world&y=1"
+        );
     }
 
     #[test]
     fn an_url_without_a_template_is_returned_unchanged() {
         let url = Url::parse("https://example.com/path?a=b%20c").expect("url");
-        assert_eq!(substitute_url(&url, &HashMap::new()).expect("url").to_string(), url.to_string());
+        assert_eq!(
+            substitute_url(&url, &HashMap::new())
+                .expect("url")
+                .to_string(),
+            url.to_string()
+        );
     }
 
     #[test]
     fn a_template_in_the_path_or_a_parameter_name_is_rejected() {
         let values = HashMap::new();
         let url = Url::parse("https://example.com/{{segment}}?a=1").expect("url");
-        assert_eq!(substitute_url(&url, &values).unwrap_err(), "unresolved-template:segment");
+        assert_eq!(
+            substitute_url(&url, &values).unwrap_err(),
+            "unresolved-template:segment"
+        );
         let url = Url::parse("https://example.com/p?{{name}}=1").expect("url");
-        assert_eq!(substitute_url(&url, &values).unwrap_err(), "unresolved-template:name");
+        assert_eq!(
+            substitute_url(&url, &values).unwrap_err(),
+            "unresolved-template:name"
+        );
     }
 
     #[test]
@@ -1062,11 +1193,17 @@ mod tests {
         let values = HashMap::new();
         let url = Url::parse("https://{{token}}/x").expect("url");
         assert_eq!(url.host_str(), Some("{{token}}"));
-        assert_eq!(substitute_url(&url, &values).unwrap_err(), "unresolved-template:host");
+        assert_eq!(
+            substitute_url(&url, &values).unwrap_err(),
+            "unresolved-template:host"
+        );
 
         let url = Url::parse("https://%7b%7btoken%7d%7d/x").expect("url");
         assert_eq!(url.host_str(), Some("{{token}}"));
-        assert_eq!(substitute_url(&url, &values).unwrap_err(), "unresolved-template:host");
+        assert_eq!(
+            substitute_url(&url, &values).unwrap_err(),
+            "unresolved-template:host"
+        );
     }
 
     #[test]
@@ -1078,10 +1215,7 @@ mod tests {
         let url = Url::parse("https://example.com/p?debug&a=1&&keep=a%20b&x=%7B%7Bq%7D%7D&y=%5E")
             .expect("url");
         let replaced = substitute_url(&url, &values).expect("substituted");
-        assert_eq!(
-            replaced.query().unwrap(),
-            "debug&a=1&&keep=a%20b&x=v&y=%5E"
-        );
+        assert_eq!(replaced.query().unwrap(), "debug&a=1&&keep=a%20b&x=v&y=%5E");
     }
 
     #[test]
@@ -1102,7 +1236,10 @@ mod tests {
         // the `{{` a template is built from.
         let values = HashMap::new();
         let url = Url::parse("https://example.com/%7b%7btoken%7d%7d").expect("url");
-        assert_eq!(substitute_url(&url, &values).unwrap_err(), "unresolved-template:token");
+        assert_eq!(
+            substitute_url(&url, &values).unwrap_err(),
+            "unresolved-template:token"
+        );
     }
 
     #[test]
@@ -1119,8 +1256,10 @@ mod tests {
         // A rename arrives with `value: null`, which means "do not touch the value".
         let conn = memory_db();
         let secrets = MemorySecrets::new();
-        let created = create(&conn, &secrets, &input("base", false, Some("first"))).expect("created");
-        let renamed = update(&conn, &secrets, &created.id, &input("baseUrl", false, None)).expect("renamed");
+        let created =
+            create(&conn, &secrets, &input("base", false, Some("first"))).expect("created");
+        let renamed =
+            update(&conn, &secrets, &created.id, &input("baseUrl", false, None)).expect("renamed");
         assert_eq!(renamed.name, "baseUrl");
         assert_eq!(renamed.value.as_deref(), Some("first"));
     }
@@ -1180,8 +1319,15 @@ mod tests {
     fn clearing_a_revealed_secret_erases_the_entry() {
         let conn = memory_db();
         let secrets = MemorySecrets::new();
-        let created = create(&conn, &secrets, &input("token", true, Some("s3cret"))).expect("created");
-        let cleared = update(&conn, &secrets, &created.id, &input("token", true, Some(""))).expect("cleared");
+        let created =
+            create(&conn, &secrets, &input("token", true, Some("s3cret"))).expect("created");
+        let cleared = update(
+            &conn,
+            &secrets,
+            &created.id,
+            &input("token", true, Some("")),
+        )
+        .expect("cleared");
         assert!(cleared.secure);
         assert_eq!(secrets.len(), 0);
         assert_eq!(reveal(&conn, &secrets, &created.id).expect("reveal"), "");
@@ -1192,7 +1338,8 @@ mod tests {
         let conn = memory_db();
         let secrets = MemorySecrets::new();
         let created = create(&conn, &secrets, &input("token", false, Some(""))).expect("created");
-        let secured = update(&conn, &secrets, &created.id, &input("token", true, None)).expect("secured");
+        let secured =
+            update(&conn, &secrets, &created.id, &input("token", true, None)).expect("secured");
         assert!(secured.secure);
         assert_eq!(secrets.len(), 0);
     }
@@ -1201,7 +1348,8 @@ mod tests {
     fn unsecuring_a_row_whose_secret_is_gone_reports_the_missing_secret() {
         let conn = memory_db();
         let secrets = MemorySecrets::new();
-        let created = create(&conn, &secrets, &input("token", true, Some("s3cret"))).expect("created");
+        let created =
+            create(&conn, &secrets, &input("token", true, Some("s3cret"))).expect("created");
         secrets.delete(&created.id).expect("entry lost");
         assert_eq!(
             update(&conn, &secrets, &created.id, &input("token", false, None)).unwrap_err(),
@@ -1215,8 +1363,12 @@ mod tests {
     fn reveal_answers_the_column_of_a_plain_row() {
         let conn = memory_db();
         let secrets = MemorySecrets::new();
-        let created = create(&conn, &secrets, &input("base", false, Some("https://a"))).expect("created");
-        assert_eq!(reveal(&conn, &secrets, &created.id).expect("reveal"), "https://a");
+        let created =
+            create(&conn, &secrets, &input("base", false, Some("https://a"))).expect("created");
+        assert_eq!(
+            reveal(&conn, &secrets, &created.id).expect("reveal"),
+            "https://a"
+        );
         assert_eq!(secrets.len(), 0);
     }
 }
