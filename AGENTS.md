@@ -51,8 +51,8 @@ git tag v0.2.0 && git push origin v0.2.0   # cuts the GitHub Release via .github
 - `npm run check` runs `svelte-kit sync && svelte-check`.
 - `npm run build` writes the static frontend to `build/`.
 - `npm run tauri build` also produces updater artifacts because `bundle.createUpdaterArtifacts` is `true`; that requires `TAURI_SIGNING_PRIVATE_KEY` (and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if the key has a password). Ship `latest.json` plus the installer and its `.sig` as release assets, or every check answers "not found".
-- `cargo fmt --check` is not part of the release gate: the tree is not rustfmt-clean yet (`src-tauri/src/lib.rs` keeps the tray imports and the `TrayIconEvent::DoubleClick` pattern on one line, and `src-tauri/src/vars.rs` keeps its long `create`/`update`/`assert_eq!` test calls on one line), so `release.yml` runs `cargo test` only. Run `cargo fmt` and re-enable the check in `preflight` once the tree is formatted; until then write new `vars.rs` tests in that same compact style rather than pre-wrapping them to rustfmt's shape.
-- `.github/workflows/release.yml` does that shipping: a `v<version>` tag push runs the checks (frontend tests, `svelte-check`, `cargo test`, one version across `package.json`/`tauri.conf.json`/`Cargo.toml`, tag equals the app version, `TAURI_SIGNING_PRIVATE_KEY` present) and then four `tauri-apps/tauri-action@v1` builds — Linux `deb`+`appimage`, Windows `msi`, macOS `app`+`dmg` for both Apple targets with ad-hoc `signingIdentity: "-"`. `workflow_dispatch` builds the same bundles but uploads them only as workflow artifacts (`tagName` is empty, so the action skips release uploads entirely). See the updater section for why the matrix is serialized and how the draft gets published.
+- `cargo fmt --check` is a release gate now (phase 6): the tree is rustfmt-clean (`cargo fmt` applied tree-wide in phase 5, `reorder_imports`, width 100; `src-tauri/src/vars.rs` long test calls were reflowed by `cargo fmt` so the compact-style note is stale). `release.yml` preflight `Rust checks` runs `cargo fmt --check`, `cargo clippy -- -D warnings` (0 warnings after the phase-6 fix pass) and `cargo test`; clippy stays 0-warning for lib and tests (workspace-wide `-D warnings` clean).
+- `.github/workflows/release.yml` does that shipping: a `v<version>` tag push runs preflight (`npm run test` 401, `npm run check` 0/0, `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` 210 (42 unique rest tests after a duplicated `#[test]` attribute was deduped in `rest/httptests.rs`; the earlier 211 count double-registered one test), one version across the manifests, tag equals the app version, `TAURI_SIGNING_PRIVATE_KEY` present) and then four `tauri-apps/tauri-action@v1` builds — Linux `deb`+`appimage`, Windows `msi`, macOS `app`+`dmg` for both Apple targets with ad-hoc `signingIdentity: "-"`. `workflow_dispatch` builds the same bundles but uploads them only as workflow artifacts (`tagName` is empty, so the action skips release uploads entirely). See the updater section for why the matrix is serialized and how the draft gets published.
 - Rust tests live in `src-tauri/src/*.rs` and `src-tauri/src/wsdl/*.rs` under `#[cfg(test)]`.
 
 Definition of Done for a code change:
@@ -899,17 +899,30 @@ Feature mapping template:
 `src/app.d.ts` — глобальные типы (`Window.__TAURI_INTERNALS__`).
 
 Rust: `cargo fmt` применён ко всему дереву (`reorder_imports`, width 100) и `cargo fmt --check`
-чист; в preflight gate `release.yml` fmt/clippy **не** включены (фаза 6, отдельный проход) —
-сейчас preflight: frontend tests, `svelte-check`, `cargo test`, version parity, tag==version, key.
-`cargo clippy` baseline после сплита ~9 lib / ~11 tests warnings (не гейт; 122 до сплита).
+чист; preflight gate `release.yml` «Rust checks» включает `cargo fmt --check` + `cargo clippy -- -D warnings`
+(0 предупреждений после фазового прохода 6) + `cargo test` (210: 42 уникальных rest-теста после дедупа
+повторного `#[test]` в `rest/httptests.rs`; прежние 211 дважды регистрировали один тест).
 Фаза 5 сделана: `rest.rs` (3395 строк) → `rest/{url,subst,body,tabs,prepare,db,content}.rs`
 (листья без тестов, url 52 … content 383) + `rest/mod.rs` core (~491: struct'ы RestProperty/RestFileRow/
 RestProject/RestRequest*/RestResponse/CancelRegistry, DEFAULT_USER_AGENT, cmd_* врапперы —
 `__cmd__*` артефакты таури-макроса живут в модуле `generate_handler!`, поэтому врапперы остаются в
 core с исходной pub-видимостью; `pub(crate) use` реэкспортирует листья) + три `#[cfg(test)]` листа
-`rest/{dbtests,resttests,httptests}.rs` (43 `#[test]` зоны: 13/13/17; каждый лист несёт набор
+`rest/{dbtests,resttests,httptests}.rs` (42 `#[test]`: 13/13/16; каждый лист несёт набор
 хелперов зоны — memory_db/property/file_row/row_counts/simple_draft/plain_values/values_with_a_secret/
 prepare_headers_adds_the_default_headers_and_the_dump_keeps_them — ровно один раз; неиспользуемые
+копии вычищены, бюджеты 503/564/435, все ≤700). `pub(crate)` поля структур продвинуты там, где сплит
+демотировал видимость (PreparedCall.body/headers/method/url). `db.rs` `..Default::default()` needless
+update убран, `mod.rs` fold→`.any()`, too_many_arguments allow на двух cmd_ врапперах и load_request_values,
+xsd.rs markup `#[allow(dead_code)]`, `#![allow(unused_imports)]` в mod.rs core use-блоке, `cargo clippy --fix`
+по share.rs/vars.rs/wsdl/{store,xsd}.rs. Фаза 6: clippy-чистота (0 lib / 0 tests / workspace `-D warnings`),
+дубль `#[test]` убран, fmt/clippy гейты включены в preflight release.yml.
+Фаза 5/6 НЕ трогали: `src-tauri/src/vars.rs` (crate-level; **отдельный `mod vars` лист не заводить —
+конфликт имён E0255 с crate-level `vars.rs`; subst-логика живёт в `rest/subst.rs`, crate::vars
+импорты в листьях остаются**), `share.rs` (940), `processor.rs` (1321), `wsdl/xsd.rs` (2308),
+`wsdl/store.rs` (1607), `db.rs` (375 — в бюджете), перенос `cmd_*` в `src-tauri/src/commands/`
+(список `generate_handler!` lib.rs 138-145 правится move-only), вычищение `utils/rest.ts` (13-строчный
+shim после `d2f7f8b` остаётся до выноса потребителей). Всё это — фаза 7, отдельным проходом;
+миграции схемы не выполнялись.
 копии вычищены, бюджеты 503/563/435, все ≤700). `pub(crate)` поля структур продвинуты там, где сплит
 демотировал видимость (PreparedCall.body/headers/method/url). `db.rs` `..Default::default()` needless
 update убран, `mod.rs` fold→`.any()`, too_many_arguments allow на двух cmd_ врапперах, xsd.rs
