@@ -213,6 +213,17 @@ pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
 		CREATE INDEX IF NOT EXISTS idx_wsdl_operations_service ON wsdl_operations(service_id);
 		CREATE INDEX IF NOT EXISTS idx_wsdl_endpoints_operation ON wsdl_endpoints(operation_id);
 
+		-- Every pane size a resizer set. One row per layout: a global one (`xml`, `url`,
+		-- `rest-explorer`, `wsdl-explorer`) or one owned by a request or an operation
+		-- (`rest-request:<id>`, `wsdl-operation:<id>`). A NULL size means that resizer was
+		-- never dragged, so the page keeps its own default instead.
+		CREATE TABLE IF NOT EXISTS layout_state (
+			key TEXT PRIMARY KEY,
+			width INTEGER,
+			height INTEGER,
+			updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+		);
+
 		INSERT INTO rest_request_form (request_id, name, value, sort_order)
 		SELECT p.request_id, p.name, p.value, p.sort_order
 		FROM rest_request_properties p

@@ -6,6 +6,7 @@
 	import { copyText } from '$lib/utils/clipboard';
 	import { decodeUrl, encodeUrl } from '$lib/utils/formatters';
 	import { isTauriRuntime, loadEditorState, saveEditorState, saveTextFile } from '$lib/services/db';
+	import { URL_LAYOUT_KEY, loadLayout, saveLayout } from '$lib/services/layout';
 	import { pickOutputFile } from '$lib/services/files';
 
 	let source = $state('');
@@ -75,13 +76,20 @@
 			resizing = false;
 			window.removeEventListener('pointermove', move);
 			window.removeEventListener('pointerup', stop);
+			saveHeight();
 		};
 		window.addEventListener('pointermove', move);
 		window.addEventListener('pointerup', stop);
 	}
 
+	// The height is written when a drag ends and when the window shrinks the pane.
+	function saveHeight(): void {
+		void saveLayout(URL_LAYOUT_KEY, { width: null, height: topHeight });
+	}
+
 	function onWindowResize(): void {
 		topHeight = clampHeight(topHeight);
+		saveHeight();
 	}
 
 	onMount(() => {
@@ -98,6 +106,9 @@
 		})();
 
 		topHeight = clampHeight(Math.round((window.innerHeight - 76) * 0.46));
+		void loadLayout(URL_LAYOUT_KEY).then((stored) => {
+			if (!cancelled && stored.height !== null) topHeight = clampHeight(stored.height);
+		});
 
 		return () => {
 			cancelled = true;

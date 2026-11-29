@@ -2,6 +2,7 @@ import { flushSync, mount } from 'svelte';
 import { get } from 'svelte/store';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import WsdlPage from './+page.svelte';
+import { wsdlOperationKey } from '$lib/services/layout';
 import { setLocale, t, type Translate } from '$lib/stores/i18n';
 import { toasts } from '$lib/stores/toast';
 
@@ -148,7 +149,12 @@ function failBackend(text: string): never {
 	throw text;
 }
 
-function desktopBuild(rows: VarRow[], detail: WsdlOperationDetail): void {
+/** `layouts` is the `layout_state` table: one row per key, read by `get_layout`. */
+function desktopBuild(
+	rows: VarRow[],
+	detail: WsdlOperationDetail,
+	layouts: Record<string, { width: number | null; height: number | null }> = {}
+): void {
 	calls = [];
 	written = [];
 	(window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
@@ -159,6 +165,13 @@ function desktopBuild(rows: VarRow[], detail: WsdlOperationDetail): void {
 			if (command === 'load_wsdl_selection') return { project_id: '', operation_id: 'svc::Op' };
 			if (command === 'get_wsdl_operation') return detail;
 			if (command === 'list_global_vars') return rows;
+			if (command === 'get_layout') return layouts[String(args.key)] ?? null;
+			if (command === 'save_layout') {
+				layouts[String(args.key)] = {
+					width: (args.width ?? null) as number | null,
+					height: (args.height ?? null) as number | null
+				};
+			}
 			if (command === 'reveal_global_var') {
 				if (detail.state.request_body.includes('boom')) failBackend('secret-store:boom');
 				return SECRET;
@@ -221,6 +234,9 @@ describe('wsdl page cURL export', () => {
 		written = [];
 		delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
 		window.localStorage.clear();
+		// The pane clamps read the viewport, so the dragged sizes are the same in every run.
+		Object.defineProperty(window, 'innerWidth', { value: 1600, configurable: true });
+		Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true });
 		(window as unknown as Record<string, unknown>).matchMedia = () => ({
 			matches: false,
 			addEventListener: () => {},
@@ -258,6 +274,22 @@ describe('wsdl page cURL export', () => {
 		// The export buttons live on the request `Raw` tab.
 		byText(say('wsdl.tabRaw'))[0]?.click();
 		flushSync();
+	}
+
+	/** Drags a resizer and releases the pointer — the moment the page persists the size. */
+	function dragSeparator(label: string, dx: number, dy = 0): void {
+		const handle = [...document.querySelectorAll('[role="separator"]')].find(
+			(node) => node.getAttribute('aria-label') === label
+		);
+		if (!handle) throw new Error(`no resizer labelled "${label}"`);
+		handle.dispatchEvent(new MouseEvent('pointerdown', { clientX: 500, clientY: 500, bubbles: true }));
+		window.dispatchEvent(new MouseEvent('pointermove', { clientX: 500 + dx, clientY: 500 + dy }));
+		window.dispatchEvent(new MouseEvent('pointerup'));
+		flushSync();
+	}
+
+	function layoutCalls(): Array<Record<string, unknown>> {
+		return calls.filter(([command]) => command === 'save_layout').map(([, args]) => args);
 	}
 
 	it('renders the cURL buttons on the desktop Raw tab', async () => {
@@ -424,5 +456,38 @@ describe('wsdl page cURL export', () => {
 		});
 		expect(messages().join(' ')).not.toContain('secret-store:');
 		expect(written).toHaveLength(0);
+	});
+
+	it('restores the stored height of the operation area', async () => {
+		const detail = operationDetail('<echo>hi</echo>', []);
+		desktopBuild([], detail, {
+			[wsdlOperationKey('svc::Op')]: { width: null, height: 260 },
+			'wsdl-explorer': { width: 340, height: null }
+		});
+		await openPage(detail);
+
+		await until(() => {
+			expect(document.body.innerHTML).toContain('grid-template-rows: 260px');
+			expect(document.body.innerHTML).toContain('width: 340px');
+		});
+	});
+
+	it('writes the operation height under its own row and the explorer width globally', async () => {
+		const detail = operationDetail('<echo>hi</echo>', []);
+		desktopBuild([], detail);
+		await openPage(detail);
+
+		dragSeparator(say('wsdl.resizeBody'), 0, 60);
+		dragSeparator(say('wsdl.resizeExplorer'), 40);
+
+		await until(() => {
+			const saved = layoutCalls();
+			expect(saved).toContainEqual({
+				key: wsdlOperationKey('svc::Op'),
+				width: null,
+				height: 400
+			});
+			expect(saved).toContainEqual({ key: 'wsdl-explorer', width: 320, height: null });
+		});
 	});
 });

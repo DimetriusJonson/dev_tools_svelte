@@ -22,6 +22,12 @@
 		saveTextFile
 	} from '$lib/services/db';
 	import {
+		JSON_LAYOUT_KEY,
+		XML_LAYOUT_KEY,
+		loadLayout,
+		saveLayout
+	} from '$lib/services/layout';
+	import {
 		basename,
 		formattedPath,
 		pickInputFile,
@@ -49,6 +55,10 @@
 	let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
 	const isDarkTheme = $derived($isDark);
+
+	// `/xml` and `/json` mount the same component with a different mode, so each keeps its own
+	// row and the two tools can have different pane widths.
+	const layoutKey = $derived(mode === 'xml' ? XML_LAYOUT_KEY : JSON_LAYOUT_KEY);
 
 	function clampWidth(value: number): number {
 		const max = typeof window === 'undefined' ? 1200 : Math.max(360, window.innerWidth - 430);
@@ -225,13 +235,21 @@
 			resizing = false;
 			window.removeEventListener('pointermove', move);
 			window.removeEventListener('pointerup', stop);
+			saveWidth();
 		};
 		window.addEventListener('pointermove', move);
 		window.addEventListener('pointerup', stop);
 	}
 
+	// The width is written when a drag ends and when the window shrinks the pane, so the
+	// layout survives a restart; a layout is per tool, so `/xml` and `/json` differ.
+	function saveWidth(): void {
+		void saveLayout(layoutKey, { width: leftWidth, height: null });
+	}
+
 	function onWindowResize(): void {
 		leftWidth = clampWidth(leftWidth);
+		saveWidth();
 	}
 
 	onMount(() => {
@@ -253,6 +271,9 @@
 		})();
 
 		leftWidth = clampWidth((window.innerWidth - 270) / 2);
+		void loadLayout(layoutKey).then((stored) => {
+			if (!cancelled && stored.width !== null) leftWidth = clampWidth(stored.width);
+		});
 
 		return () => {
 			cancelled = true;

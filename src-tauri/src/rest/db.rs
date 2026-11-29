@@ -280,6 +280,9 @@ pub fn delete_rest_request(conn: &Connection, id: &str) -> Result<(), String> {
     transaction
         .execute("DELETE FROM rest_requests WHERE id = ?1", params![id])
         .map_err(|error| error.to_string())?;
+    // The pane sizes this request owned are meaningless without it.
+    crate::layout::delete_layout(&transaction, &crate::layout::request_key(id))
+        .map_err(|error| error.to_string())?;
     transaction.commit().map_err(|error| error.to_string())?;
     Ok(())
 }

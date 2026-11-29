@@ -234,4 +234,50 @@ describe('XmlJsonFormatter', () => {
 
 		unmount(component);
 	});
+
+	/** Drags a resizer and releases the pointer — the moment the page persists the size. */
+	function dragSeparator(label: string, dx: number, dy = 0): void {
+		const handle = [...document.body.querySelectorAll('[role="separator"]')].find(
+			(node) => node.getAttribute('aria-label') === label
+		);
+		if (!handle) throw new Error(`no resizer labelled "${label}"`);
+		handle.dispatchEvent(new MouseEvent('pointerdown', { clientX: 500, clientY: 500, bubbles: true }));
+		window.dispatchEvent(new MouseEvent('pointermove', { clientX: 500 + dx, clientY: 500 + dy }));
+		window.dispatchEvent(new MouseEvent('pointerup'));
+		flushSync();
+	}
+
+	function gridWidth(): string {
+		const grid = document.querySelector('[style*="grid-template-columns"]') as HTMLElement | null;
+		if (!grid) throw new Error('no layout grid');
+		return grid.style.gridTemplateColumns;
+	}
+
+	it('restores the stored pane width and writes it back when the resizer is dragged', async () => {
+		window.localStorage.setItem('devtools.layout.xml', JSON.stringify({ width: 400, height: null }));
+
+		const component = render('xml');
+		await settle();
+
+		expect(gridWidth()).toContain('400px');
+
+		dragSeparator(get(t)('common.resizePanes'), 80);
+		expect(window.localStorage.getItem('devtools.layout.xml')).toBe(
+			JSON.stringify({ width: 480, height: null })
+		);
+
+		unmount(component);
+	});
+
+	it('keeps a separate pane width for each tool', async () => {
+		window.localStorage.setItem('devtools.layout.xml', JSON.stringify({ width: 400, height: null }));
+		window.localStorage.setItem('devtools.layout.json', JSON.stringify({ width: 500, height: null }));
+
+		const component = render('json');
+		await settle();
+
+		expect(gridWidth()).toContain('500px');
+
+		unmount(component);
+	});
 });

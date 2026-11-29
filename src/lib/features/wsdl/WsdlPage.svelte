@@ -12,6 +12,12 @@
 	import { formatContent } from '$lib/utils/formatters';
 	import { pickSaveFile, sharedFileName } from '$lib/services/files';
 	import {
+		WSDL_EXPLORER_LAYOUT_KEY,
+		loadLayout,
+		saveLayout,
+		wsdlOperationKey
+	} from '$lib/services/layout';
+	import {
 		cancelRestRequest,
 		downloadRestResponse,
 		executeRestRequest,
@@ -643,6 +649,11 @@ import {
 		responseText = loaded.state.response_body;
 		responseTab = 'xml';
 		requestTab = 'xml';
+		// Its panes too: an operation left with a tall request panel reopens that way.
+		void loadLayout(wsdlOperationKey(loaded.id)).then((stored) => {
+			if (activeOperationId !== loaded.id || stored.height === null) return;
+			topHeight = clampTopHeight(stored.height);
+		});
 	}
 
 	async function openOperation(operationId: string): Promise<void> {
@@ -953,6 +964,7 @@ import {
 			resizingExplorer = false;
 			window.removeEventListener('pointermove', move);
 			window.removeEventListener('pointerup', stop);
+			void saveLayout(WSDL_EXPLORER_LAYOUT_KEY, { width: explorerWidth, height: null });
 		};
 		window.addEventListener('pointermove', move);
 		window.addEventListener('pointerup', stop);
@@ -970,14 +982,24 @@ import {
 			resizingHeight = false;
 			window.removeEventListener('pointermove', move);
 			window.removeEventListener('pointerup', stop);
+			saveOperationLayout();
 		};
 		window.addEventListener('pointermove', move);
 		window.addEventListener('pointerup', stop);
 	}
 
+	// The explorer column is the page's own; the request/response split belongs to the operation
+	// that is open, so each operation keeps the height it was left at.
+	function saveOperationLayout(): void {
+		if (!activeOperationId) return;
+		void saveLayout(wsdlOperationKey(activeOperationId), { width: null, height: topHeight });
+	}
+
 	function onWindowResize(): void {
 		explorerWidth = clampExplorer(explorerWidth);
 		topHeight = clampTopHeight(topHeight);
+		void saveLayout(WSDL_EXPLORER_LAYOUT_KEY, { width: explorerWidth, height: null });
+		saveOperationLayout();
 	}
 
 	function onEndpointChange(event: Event): void {
@@ -991,12 +1013,14 @@ import {
 
 		(async () => {
 			try {
-				const [loadedProjects, loadedFiles, stored] = await Promise.all([
+				const [loadedProjects, loadedFiles, stored, explorer] = await Promise.all([
 					listWsdlProjects(),
 					listWsdlFiles(),
-					loadWsdlSelection()
+					loadWsdlSelection(),
+					loadLayout(WSDL_EXPLORER_LAYOUT_KEY)
 				]);
 				if (cancelled) return;
+				if (explorer.width !== null) explorerWidth = clampExplorer(explorer.width);
 				projects = loadedProjects;
 				files = loadedFiles;
 				// Reopen where the user left off; ids of deleted data are dropped and the

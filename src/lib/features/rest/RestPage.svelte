@@ -13,6 +13,12 @@
 	import { pickSaveFile, sharedFileName } from '$lib/services/files';
 	import { isTauriRuntime } from '$lib/services/db';
 	import {
+		REST_EXPLORER_LAYOUT_KEY,
+		loadLayout,
+		restRequestKey,
+		saveLayout
+	} from '$lib/services/layout';
+	import {
 		clearRestResponse,
 		createRestProject,
 		createRestRequest,
@@ -225,6 +231,12 @@
 		requestTab = found.request_tab;
 		multipartTab = found.multipart_tab;
 		responseTab = found.response_tab;
+		// Its panes too: a request that was left with a tall response panel reopens that way.
+		void loadLayout(restRequestKey(id)).then((stored) => {
+			if (activeId !== id) return;
+			if (stored.width !== null) requestWidth = clampRequestWidth(stored.width);
+			if (stored.height !== null) topHeight = clampTopHeight(stored.height);
+		});
 	}
 
 	function selectProject(id: string | null): void {
@@ -845,6 +857,7 @@
 			resizingExplorer = false;
 			window.removeEventListener('pointermove', move);
 			window.removeEventListener('pointerup', stop);
+			void saveLayout(REST_EXPLORER_LAYOUT_KEY, { width: explorerWidth, height: null });
 		};
 		window.addEventListener('pointermove', move);
 		window.addEventListener('pointerup', stop);
@@ -862,6 +875,7 @@
 			resizingSplit = false;
 			window.removeEventListener('pointermove', move);
 			window.removeEventListener('pointerup', stop);
+			saveRequestLayout();
 		};
 		window.addEventListener('pointermove', move);
 		window.addEventListener('pointerup', stop);
@@ -879,15 +893,25 @@
 			resizingHeight = false;
 			window.removeEventListener('pointermove', move);
 			window.removeEventListener('pointerup', stop);
+			saveRequestLayout();
 		};
 		window.addEventListener('pointermove', move);
 		window.addEventListener('pointerup', stop);
+	}
+
+	// The explorer column is the page's own, so it is shared by every request; the two sizes of
+	// the request/response area belong to the selected request and are stored under its id.
+	function saveRequestLayout(): void {
+		if (!active) return;
+		void saveLayout(restRequestKey(active.id), { width: requestWidth, height: topHeight });
 	}
 
 	function onWindowResize(): void {
 		explorerWidth = clampExplorer(explorerWidth);
 		requestWidth = clampRequestWidth(requestWidth);
 		topHeight = clampTopHeight(topHeight);
+		void saveLayout(REST_EXPLORER_LAYOUT_KEY, { width: explorerWidth, height: null });
+		saveRequestLayout();
 	}
 
 	onMount(() => {
@@ -895,12 +919,14 @@
 
 		(async () => {
 			try {
-				const [loadedProjects, loadedRequests, stored] = await Promise.all([
+				const [loadedProjects, loadedRequests, stored, explorer] = await Promise.all([
 					listRestProjects(),
 					listRestRequests(),
-					loadRestSelection()
+					loadRestSelection(),
+					loadLayout(REST_EXPLORER_LAYOUT_KEY)
 				]);
 				if (cancelled) return;
+				if (explorer.width !== null) explorerWidth = clampExplorer(explorer.width);
 				projects = loadedProjects;
 				requests = loadedRequests;
 				// Reopen where the user left off; ids of deleted data are dropped and the

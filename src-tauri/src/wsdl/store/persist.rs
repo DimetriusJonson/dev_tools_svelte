@@ -188,9 +188,15 @@ pub(crate) fn select_endpoints(
 pub(crate) fn remove_file(conn: &Connection, id: &str) -> Result<(), String> {
     let tree = "operation_id IN (SELECT o.id FROM wsdl_operations o JOIN wsdl_services s ON s.id = o.service_id WHERE s.file_id = ?1)";
     // The states go first: every statement below finds its rows through the tree,
-    // so the tree has to still exist while the states are looked up.
+    // so the tree has to still exist while the states are looked up. The pane sizes of
+    // the operations are keyed by their id, so they go with the same tree.
     for sql in [
         &format!("DELETE FROM wsdl_operation_state WHERE {tree}"),
+        &format!(
+            "DELETE FROM layout_state WHERE key IN (SELECT '{prefix}' || o.id FROM wsdl_operations o \
+             JOIN wsdl_services s ON s.id = o.service_id WHERE s.file_id = ?1)",
+            prefix = crate::layout::OPERATION_KEY_PREFIX
+        ),
         &format!("DELETE FROM wsdl_endpoints WHERE {tree}"),
         "DELETE FROM wsdl_operations WHERE service_id IN (SELECT id FROM wsdl_services WHERE file_id = ?1)",
         "DELETE FROM wsdl_services WHERE file_id = ?1",

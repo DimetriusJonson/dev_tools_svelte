@@ -1,6 +1,7 @@
 pub(crate) mod commands;
 mod db;
 mod http_server;
+mod layout;
 mod processor;
 mod rest;
 mod share;
@@ -124,6 +125,8 @@ pub fn run() {
             db::save_editor_state,
             db::get_setting,
             db::set_setting,
+            layout::cmd_get_layout,
+            layout::cmd_save_layout,
             processor::process_large_file,
             processor::save_text_file,
             share::list_share_interfaces,

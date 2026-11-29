@@ -2,6 +2,7 @@ import { flushSync, mount } from 'svelte';
 import { get } from 'svelte/store';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import RestPage from './+page.svelte';
+import { restRequestKey } from '$lib/services/layout';
 import { setLocale, t, type Translate } from '$lib/stores/i18n';
 import { toasts } from '$lib/stores/toast';
 
@@ -121,7 +122,12 @@ function failBackend(text: string): never {
 	throw text;
 }
 
-function desktopBuild(request: Request, rows: VarRow[] = []): void {
+/** `layouts` is the `layout_state` table: one row per key, read by `get_layout`. */
+function desktopBuild(
+	request: Request,
+	rows: VarRow[] = [],
+	layouts: Record<string, { width: number | null; height: number | null }> = {}
+): void {
 	calls = [];
 	executeFailure = null;
 	(window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
@@ -131,6 +137,13 @@ function desktopBuild(request: Request, rows: VarRow[] = []): void {
 			if (command === 'list_rest_requests') return [request];
 			if (command === 'list_global_vars') return rows;
 			if (command === 'reveal_global_var') return SECRET;
+			if (command === 'get_layout') return layouts[String(args.key)] ?? null;
+			if (command === 'save_layout') {
+				layouts[String(args.key)] = {
+					width: (args.width ?? null) as number | null,
+					height: (args.height ?? null) as number | null
+				};
+			}
 			if (command === 'execute_rest_request') {
 				if (executeFailure) failBackend(executeFailure);
 				return {
@@ -213,6 +226,9 @@ describe('rest page and global variables', () => {
 		written = [];
 		delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
 		window.localStorage.clear();
+		// The pane clamps read the viewport, so the dragged sizes are the same in every run.
+		Object.defineProperty(window, 'innerWidth', { value: 1600, configurable: true });
+		Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true });
 		(window as unknown as Record<string, unknown>).matchMedia = () => ({
 			matches: false,
 			addEventListener: () => {},
@@ -247,6 +263,22 @@ describe('rest page and global variables', () => {
 			if (!document.body.textContent?.includes('Tokened')) throw new Error('not loaded');
 		});
 		flushSync();
+	}
+
+	/** Drags a resizer and releases the pointer — the moment the page persists the size. */
+	function dragSeparator(label: string, dx: number, dy = 0): void {
+		const handle = [...document.querySelectorAll('[role="separator"]')].find(
+			(node) => node.getAttribute('aria-label') === label
+		);
+		if (!handle) throw new Error(`no resizer labelled "${label}"`);
+		handle.dispatchEvent(new MouseEvent('pointerdown', { clientX: 500, clientY: 500, bubbles: true }));
+		window.dispatchEvent(new MouseEvent('pointermove', { clientX: 500 + dx, clientY: 500 + dy }));
+		window.dispatchEvent(new MouseEvent('pointerup'));
+		flushSync();
+	}
+
+	function layoutCalls(): Array<Record<string, unknown>> {
+		return calls.filter(([command]) => command === 'save_layout').map(([, args]) => args);
 	}
 
 	it('substitutes a plain variable and masks a safe one on the Raw tab', async () => {
@@ -430,5 +462,40 @@ describe('rest page and global variables', () => {
 		// Nothing was written out, so the toast stack holds only the refusal.
 		expect(get(toasts)).toHaveLength(1);
 		expect(written).toHaveLength(0);
+	});
+
+	it('restores the stored sizes of the request area into the layout', async () => {
+		desktopBuild(templatedRequest(), [], {
+			[restRequestKey('aaaaaaaa-0000-4000-8000-000000000001')]: { width: 420, height: 260 },
+			'rest-explorer': { width: 340, height: null }
+		});
+		await openPage();
+		await until(() => {
+			const grid = document.querySelector(
+				'[style*="grid-template-columns"]'
+			) as HTMLElement | null;
+			expect(grid?.style.gridTemplateColumns).toContain('420px');
+			expect(document.body.innerHTML).toContain('height: 260px');
+			expect(document.body.innerHTML).toContain('width: 340px');
+		});
+	});
+
+	it('writes the request-area sizes under the row of the open request', async () => {
+		desktopBuild(templatedRequest());
+		await openPage();
+
+		dragSeparator(say('rest.resizeBody'), 0, 60);
+		dragSeparator(say('rest.resizeResponse'), 90);
+		dragSeparator(say('rest.resizeExplorer'), 40);
+
+		// The height drag keeps the width, the width drag keeps the height, and the
+		// explorer column is stored globally — under no request id.
+		const key = restRequestKey('aaaaaaaa-0000-4000-8000-000000000001');
+		await until(() => {
+			const saved = layoutCalls();
+			expect(saved).toContainEqual({ key, width: 634, height: 400 });
+			expect(saved).toContainEqual({ key, width: 724, height: 400 });
+			expect(saved).toContainEqual({ key: 'rest-explorer', width: 320, height: null });
+		});
 	});
 });
