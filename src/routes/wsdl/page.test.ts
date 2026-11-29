@@ -272,6 +272,24 @@ describe('wsdl page cURL export', () => {
 		expect(byText(say('rest.copyCurlWindows'))).toHaveLength(1);
 	});
 
+	it('keeps the request Raw dump scrollable', async () => {
+		const detail = operationDetail('<echo>hi</echo>', []);
+		desktopBuild([], detail);
+		await openPage(detail);
+
+		const dump = document.querySelector(`[aria-label="${say('wsdl.tabRaw')}"]`);
+		expect(dump).toBeTruthy();
+		expect(dump?.closest('.cm-scroller')).toBeTruthy();
+		// The tab body container is a block, not a flex column, so the branch has to fill
+		// it with `h-full` and lay its own rows out as a flex column. With `flex-1` the
+		// branch grows to its content height instead, the panel clips it, and the dump
+		// gets no vertical scrollbar.
+		const branch = dump?.closest('.cm-editor')?.parentElement?.parentElement?.parentElement;
+		expect(branch?.classList.contains('h-full')).toBe(true);
+		expect(branch?.classList.contains('flex-col')).toBe(true);
+		expect(branch?.classList.contains('flex-1')).toBe(false);
+	});
+
 	it('renders no cURL buttons in the browser build', async () => {
 		browserBuild();
 		component = mount(WsdlPage, { target: document.body });

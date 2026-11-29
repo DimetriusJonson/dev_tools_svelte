@@ -1284,7 +1284,10 @@ import {
 									/>
 								</div>
 							{:else}
-								<div class="flex min-h-0 flex-1 flex-col gap-1">
+								<!-- The tab body container is a block, not a flex column, so this branch
+									fills it with `h-full`: `flex-1` here would leave the editor unbounded
+									and the dump would have no vertical scrollbar. -->
+								<div class="flex h-full min-h-0 flex-col gap-1">
 									{#if hasVarTemplates}
 										<p class="shrink-0 px-2 text-xs leading-relaxed text-[var(--text-muted)]">
 											{$t('vars.rawHint')}
