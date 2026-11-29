@@ -6,7 +6,6 @@ use rusqlite::ffi;
 use super::db::duplicate_error;
 use super::*;
 
-
 #[cfg(test)]
 pub struct MemorySecrets {
     entries: std::sync::Mutex<HashMap<String, String>>,

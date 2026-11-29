@@ -2,7 +2,11 @@ name: Release
 
 # A release is cut by pushing a tag that equals the app version:
 #
-#   git tag v0.2.0 && git push origin v0.2.0
+#   git tag v0.3.0 && git push origin v0.3.0
+#
+# `CHANGELOG.md` must carry a `## [<version>]` section for that tag: preflight
+# checks it before anything is built, and `publish` copies it into the release
+# description, so the release page and the changelog never drift apart.
 #
 # A push to `main` runs only `preflight` (checks, no bundles, no release), and
 # `workflow_dispatch` builds the bundles and uploads them as workflow artifacts
@@ -109,6 +113,19 @@ jobs:
           expected="v$(jq -r '.version' src-tauri/tauri.conf.json)"
           if [ "$GITHUB_REF_NAME" != "$expected" ]; then
             echo "::error::tag $GITHUB_REF_NAME does not match $expected"
+            exit 1
+          fi
+
+      - name: Changelog has the release section
+        # The release description is the `## [<version>]` section of CHANGELOG.md.
+        # Checking it here fails the run before four platform builds, instead of
+        # leaving a published release without notes.
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          if ! grep -qE "^## \[${version//./\\.}\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## [$version]' section, so the release would have no description"
             exit 1
           fi
 
@@ -333,6 +350,28 @@ jobs:
             exit 1
           fi
           echo "publishing release $RELEASE_ID for $GITHUB_REF_NAME"
+
+      - uses: actions/checkout@v4
+
+      - name: Release notes from CHANGELOG.md
+        # The `## [<version>]` section is the release description. It is applied
+        # to the draft here, not through `releaseBody`, so the notes and the
+        # changelog in the repository stay one text; `releaseBody` keeps only the
+        # install instructions that `latest.json` shows in the update banner.
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          awk -v heading="## [$version]" '
+            index($0, heading) == 1 { inside = 1; next }
+            inside && /^## / { exit }
+            inside { print }
+          ' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            echo "::error::CHANGELOG.md has no body for the '## [$version]' section"
+            exit 1
+          fi
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
+            -F body=@notes.md --jq '{tag: .tag_name, notes_bytes: (.body | length)}'
 
       - name: Publish the draft
         run: |
