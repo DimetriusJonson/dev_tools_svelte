@@ -187,7 +187,7 @@ src-tauri/
     │   ├── httptests.rs                  # #[cfg(test)] leaf (16 #[test], raw dumps/status line/masked length)
     │   ├── prepare.rs                    # prepare_call, resolve_body, headers, substitution gates
     │   ├── resttests.rs                  # #[cfg(test)] leaf (13 #[test])
-    │   ├── subst.rs                      # {{ name }} substitution + masked/mirror helpers (rest-side; crate-level vars.rs stays crate-level, no `mod vars` leaf — E0255)
+    │   ├── subst.rs                      # {{ name }} substitution + masked/mirror helpers (rest-side; crate-level vars/ leaves keep crate-level names, no `mod vars` leaf — E0255)
     │   ├── tabs.rs                       # request/multipart/response tab codes + normalizers
     │   └── url.rs                        # normalize_rest_url, query/cookie builders, RFC validation
     ├── commands/                       # phase 7e+7g: Tauri cmd_* wrappers, move-only out of the two cores
@@ -195,7 +195,16 @@ src-tauri/
     │   ├── rest.rs                       # 15 REST cmd_* wrappers (pub(crate), CancelRegistry begin/clear/cancel promoted pub(crate)); generate_handler! paths in lib.rs read commands::rest::cmd_*
     │   └── wsdl.rs                       # 12 WSDL cmd_* wrappers (pub(crate), phase 7g move-only out of wsdl/mod.rs core); WsdlFetchState::cancel/queue_cancellation promoted pub(crate); generate_handler! paths in lib.rs read commands::wsdl::cmd_*
     ├── share.rs                          # interfaces, deep link, upload/viewer commands, server state
-    ├── vars.rs                           # global-variable CRUD, keyring secret store, `{{ name }}` scanner and substitution
+    ├── vars/                           # global-variable CRUD, keyring secret store, `{{ name }}` scanner and substitution (split of the 1374-line vars.rs, plan docs/refactoring/vars.md)
+    │   ├── mod.rs                      # core: KEYRING_SERVICE/SECRET_MASK/MAX_* constants, GlobalVar/GlobalVarInput/VarValues, SecretStore trait, module wiring + `pub use` of the public surface (crate::vars::* paths unchanged)
+    │   ├── secret.rs                   # KeyringSecrets, check_secret_size (keyring layer; SecretStore impl stays next to the trait in mod.rs)
+    │   ├── template.rs                 # is_valid_name, template_at, template_names, has_template, substitute, decoded_braces, first_template_name (scanner/substitution layer, no DB, no Tauri)
+    │   ├── url.rs                      # substitute_url, form_encode, form_decode (URL layer)
+    │   ├── values.rs                   # load_values (request-time variable read)
+    │   ├── db.rs                       # find_row/duplicate_name/duplicate_error/count_rows/read_one/list (SQL layer, no keyring, no policy)
+    │   ├── crud.rs                     # validate_name/create/update/delete/reveal (orchestrates db + keyring)
+    │   └── varstests.rs                # #[cfg(test)] zone moved out of vars.rs verbatim (39 #[test]); `use crate::vars::*` + `use crate::vars::db::duplicate_error` replace the old `use super::*` names
+    ├── commands/vars.rs               # 5 cmd_* Tauri wrappers (move-only out of vars/mod.rs, phase 8; generate_handler! paths in lib.rs read commands::vars::cmd_*)
     ├── update.rs                         # restart_app command used outside Windows after an update installs
     ├── wsdl/
     │   ├── mod.rs                        # WSDL models/constants + WsdlFetchState (cmd_* wrappers moved to commands/wsdl.rs in phase 7g); `pub(crate) mod store;`
@@ -962,9 +971,8 @@ update убран, `mod.rs` fold→`.any()`, too_many_arguments allow на дв�
 xsd.rs markup `#[allow(dead_code)]`, `#![allow(unused_imports)]` в mod.rs core use-блоке, `cargo clippy --fix`
 по share.rs/vars.rs/wsdl/{store,xsd}.rs. Фаза 6: clippy-чистота (0 lib / 0 tests / workspace `-D warnings`),
 дубль `#[test]` убран, fmt/clippy гейты включены в preflight release.yml.
-Фаза 5/6 НЕ трогали: `src-tauri/src/vars.rs` (crate-level; **отдельный `mod vars` лист не заводить —
-конфликт имён E0255 с crate-level `vars.rs`; subst-логика живёт в `rest/subst.rs`, crate::vars
-импорты в листьях остаются**), `share.rs` (940), `processor.rs` (1321), `wsdl/xsd/mod.rs` (2309, осознанное исключение бюджета фазы 7d-xsd — core 1367 + cfg тест zone_tests verbatim 939, решение «гибрид»: гейты fmt/clippy lib 0 / clippy tests 0 / cargo test 210 / npm 401 / check 0-0 / build ok),
+Фаза 5/6 НЕ трогали: `src-tauri/src/share.rs` (940), `processor.rs` (1321), `wsdl/xsd/mod.rs` (2309, осознанное исключение бюджета фазы 7d-xsd — core 1367 + cfg тест zone_tests verbatim 939, решение «гибрид»: гейты fmt/clippy lib 0 / clippy tests 0 / cargo test 210 / npm 401 / check 0-0 / build ok),
+Фаза 8 (по плану docs/refactoring/vars.md, сделано): `src-tauri/src/vars.rs` (1374) → `src-tauri/src/vars/` directory module — путь `crate::vars` и вся публичная поверхность не меняются; `pub use` реэкспортируют `list`/`create`/`update`/`delete`/`reveal`/`load_values`/`KeyringSecrets`/`substitute`/`substitute_url`/`template_names`/`first_template_name`/`decoded_braces`, поэтому `crate::vars::*` потребители (`rest/{prepare,subst,tabs,mod}.rs`, `rest/{resttests,httptests}.rs`, `commands/rest.rs`) не правились. Листья: `mod.rs` ядро (константы, модели, трейт SecretStore, проводка), `secret.rs` (KeyringSecrets + check_secret_size), `template.rs` (сканер/подстановка), `url.rs` (substitute_url + form_encode/form_decode), `values.rs` (load_values), `db.rs` (SQL-слой без keyring), `crud.rs` (оркестрация db+keyring), `varstests.rs` (тест-зона verbatim, `use crate::vars::*` + `use crate::vars::db::duplicate_error` вместо старых имён `use super::*`; `duplicate_error` доступен только по пути, glob `super::*` его не приносит). 5 `cmd_*` врапперов унесены move-only в `commands/vars.rs` (как фазы 7e/7g), пути `generate_handler!` в lib.rs → `commands::vars::cmd_*`. Продвинуты видимости: `pub(super)` в db.rs/template.rs для пересекающих границу имён, `pub(crate)` для list/create/update/delete/reveal. Отдельный лист с именем `vars` не заводить (E0255); `commands/vars.rs` — это другой модуль.
 `wsdl/store.rs` (1607), `db.rs` (375 — в бюджете), перенос `cmd_*` в `src-tauri/src/commands/`
 (список `generate_handler!` lib.rs 138-145 правится move-only)
 

@@ -9,6 +9,7 @@ Product source of truth — `README.md` в корне (поведение, кр�
 - `wsdl/` — план страницы WSDL и снимок интерфейса.
 - `assets/screenshots/` — эталонные снимки экранов (не автотесты).
 - `adr/` — Architecture Decision Records.
+- `refactoring/` — планы декомпозиции крупных модулей (планы, не контракты).
 
 ## ADR
 
