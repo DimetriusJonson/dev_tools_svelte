@@ -4,7 +4,22 @@ import { beforeAll, afterAll, afterEach, beforeEach, describe, expect, it, vi } 
 import XmlJsonFormatter from './FormatterPage.svelte';
 import { draftShare } from '$lib/stores/share';
 import { formatContent } from '$lib/utils/formatters';
-import { setLocale } from '$lib/stores/i18n';
+import { setLocale, t } from '$lib/stores/i18n';
+import { toasts } from '$lib/stores/toast';
+
+type SavedState = {
+	tool_key: string;
+	content: string;
+	indent: number;
+	opt_format: boolean;
+	opt_unescape: boolean;
+};
+
+/** The stored row the page reads on mount, and every payload the debounced autosave wrote. */
+const editor = vi.hoisted(() => ({
+	stored: null as SavedState | null,
+	saved: [] as SavedState[]
+}));
 
 vi.mock('$app/navigation', () => ({
 	goto: vi.fn(async () => {})
@@ -15,8 +30,10 @@ vi.mock('$lib/services/db', async () => {
 	return {
 		...actual,
 		isTauriRuntime: () => false,
-		loadEditorState: async () => null,
-		saveEditorState: async () => {},
+		loadEditorState: async () => editor.stored,
+		saveEditorState: async (state: SavedState) => {
+			editor.saved.push(state);
+		},
 		processLargeFile: async () => ({ output_path: '', bytes_in: 0, bytes_out: 0 })
 	};
 });
@@ -59,11 +76,30 @@ function render(mode: 'xml' | 'json'): ReturnType<typeof mount> {
 	return mount(XmlJsonFormatter, { target: document.body, props: { mode } });
 }
 
+/** Runs the microtasks the mount-time state load and Svelte's own flush need, then repaints. */
+async function settle(): Promise<void> {
+	for (let step = 0; step < 12; step += 1) {
+		await Promise.resolve();
+	}
+	flushSync();
+}
+
+function checkboxFor(label: string): HTMLInputElement {
+	const wrapper = [...document.body.querySelectorAll('label')].find((node) =>
+		node.textContent?.includes(label)
+	);
+	const input = wrapper?.querySelector('input[type="checkbox"]');
+	if (!input) throw new Error(`no checkbox labelled "${label}"`);
+	return input as HTMLInputElement;
+}
+
 beforeEach(() => {
 	setLocale('en');
 	stubMatchMedia();
 	localStorage.clear();
 	draftShare.set(null);
+	editor.stored = null;
+	editor.saved.length = 0;
 	vi.useFakeTimers();
 });
 
@@ -88,7 +124,11 @@ describe('XmlJsonFormatter', () => {
 		instance.execute();
 		flushSync();
 
-		const expected = formatContent('xml', '<root/>', { indent: 4, doFormat: true, doUnescape: true });
+		const expected = formatContent('xml', '<root/>', {
+			indent: 4,
+			doFormat: true,
+			doUnescape: false
+		});
 
 		instance.shareOutput();
 		flushSync();
@@ -101,6 +141,69 @@ describe('XmlJsonFormatter', () => {
 		expect(draft?.language).toBe('xml');
 		expect(draft?.readOnly).toBe(true);
 		expect(goto).toHaveBeenCalledWith('/share');
+
+		unmount(component);
+	});
+
+	it('starts with the Unescape option off and persists it off', async () => {
+		const component = render('xml');
+		await settle();
+
+		expect(checkboxFor(get(t)('formatter.unescape')).checked).toBe(false);
+		expect(checkboxFor(get(t)('formatter.format')).checked).toBe(true);
+
+		vi.advanceTimersByTime(450);
+		expect(editor.saved.at(-1)?.opt_unescape).toBe(false);
+
+		unmount(component);
+	});
+
+	it('restores the Unescape option the stored state chose', async () => {
+		editor.stored = {
+			tool_key: 'xml',
+			content: '<root/>',
+			indent: 2,
+			opt_format: true,
+			opt_unescape: true
+		};
+
+		const component = render('xml');
+		await settle();
+
+		expect(checkboxFor(get(t)('formatter.unescape')).checked).toBe(true);
+
+		unmount(component);
+	});
+
+	it('decodes entity-encoded markup only after Unescape is turned on', async () => {
+		const component = render('xml');
+		const instance = component as unknown as {
+			setSource: (value: string) => void;
+			execute: () => void;
+			shareOutput: () => void;
+		};
+		const escaped = '&lt;root&gt;&lt;a&gt;1&lt;/a&gt;&lt;b/&gt;&lt;/root&gt;';
+
+		instance.setSource(escaped);
+		instance.execute();
+		flushSync();
+		instance.shareOutput();
+		flushSync();
+
+		// Off by default: the entities stay text, so there is no markup to format and no result.
+		expect(get(draftShare)).toBeNull();
+		expect(get(toasts).map((toast) => toast.message)).toContain(get(t)('formatter.invalid'));
+
+		checkboxFor(get(t)('formatter.unescape')).click();
+		await settle();
+		instance.execute();
+		flushSync();
+		instance.shareOutput();
+		flushSync();
+
+		expect(get(draftShare)?.content).toBe(
+			formatContent('xml', escaped, { indent: 4, doFormat: true, doUnescape: true })
+		);
 
 		unmount(component);
 	});

@@ -384,6 +384,25 @@ fn editor_state_roundtrip_and_update() {
 }
 
 #[test]
+fn editor_state_defaults_the_unescape_option_to_off() {
+    let connection = memory_db();
+    // A row written without the option — an older writer or a hand-edited database — reads
+    // back as "off", the same default the XML/JSON page starts with.
+    connection
+        .execute(
+            "INSERT INTO editor_state (tool_key, content) VALUES ('json', '')",
+            [],
+        )
+        .expect("insert a bare row");
+    let stored = read_editor_state(&connection, "json")
+        .expect("read")
+        .expect("present");
+    assert!(!stored.opt_unescape);
+    assert!(stored.opt_format);
+    assert_eq!(stored.indent, 4);
+}
+
+#[test]
 fn missing_editor_state_returns_none() {
     let connection = memory_db();
     assert_eq!(read_editor_state(&connection, "json").expect("read"), None);

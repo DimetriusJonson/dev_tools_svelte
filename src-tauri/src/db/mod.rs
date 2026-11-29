@@ -40,7 +40,8 @@ pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
 			content TEXT NOT NULL DEFAULT '',
 			indent INTEGER NOT NULL DEFAULT 4,
 			opt_format INTEGER NOT NULL DEFAULT 1,
-			opt_unescape INTEGER NOT NULL DEFAULT 1,
+			-- Off by default: the formatter leaves entity text as written until the user asks.
+			opt_unescape INTEGER NOT NULL DEFAULT 0,
 			updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 		);
 

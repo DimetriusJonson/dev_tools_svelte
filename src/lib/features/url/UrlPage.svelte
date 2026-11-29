@@ -114,7 +114,7 @@
 				content,
 				indent: 4,
 				opt_format: true,
-				opt_unescape: true
+				opt_unescape: false
 			});
 		}, 450);
 		return () => clearTimeout(timer);

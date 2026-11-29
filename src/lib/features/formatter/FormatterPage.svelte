@@ -34,7 +34,8 @@
 	let output = $state('');
 	let indent = $state(4);
 	let doFormat = $state(true);
-	let doUnescape = $state(true);
+	// Unescape is off by default: entity text is left as written until the user asks for it.
+	let doUnescape = $state(false);
 	let selectedFile = $state<string | null>(null);
 	let fileName = $state('');
 	let status = $state('');

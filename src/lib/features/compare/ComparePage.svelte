@@ -128,14 +128,14 @@
 				content: left,
 				indent: 4,
 				opt_format: true,
-				opt_unescape: true
+				opt_unescape: false
 			});
 			void saveEditorState({
 				tool_key: 'compare-right',
 				content: right,
 				indent: 4,
 				opt_format: true,
-				opt_unescape: true
+				opt_unescape: false
 			});
 		}, 500);
 		return () => clearTimeout(timer);
