@@ -827,9 +827,12 @@
 		}
 	}
 
+	// A drag measures through getBoundingClientRect, so a browser zoom or a fractional device
+	// pixel ratio produces a fractional size; SQLite stores whole pixels, so a clamped size is
+	// rounded here and the pane on screen is exactly the number that gets saved.
 	function clampExplorer(value: number): number {
 		const max = typeof window === 'undefined' ? 480 : Math.min(480, window.innerWidth - 640);
-		return Math.min(Math.max(value, 220), Math.max(240, max));
+		return Math.round(Math.min(Math.max(value, 220), Math.max(240, max)));
 	}
 
 	function clampRequestWidth(value: number): number {
@@ -837,12 +840,12 @@
 			typeof window === 'undefined'
 				? 1000
 				: Math.max(380, window.innerWidth - explorerWidth - 340);
-		return Math.min(Math.max(value, 360), max);
+		return Math.round(Math.min(Math.max(value, 360), max));
 	}
 
 	function clampTopHeight(value: number): number {
 		const max = typeof window === 'undefined' ? 700 : Math.max(180, window.innerHeight - 300);
-		return Math.min(Math.max(value, 160), max);
+		return Math.round(Math.min(Math.max(value, 160), max));
 	}
 
 	function startExplorerResize(event: PointerEvent): void {

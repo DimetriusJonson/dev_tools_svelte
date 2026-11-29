@@ -18,10 +18,13 @@
 
 	let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
+	// A drag measures through getBoundingClientRect, so a browser zoom or a fractional device
+	// pixel ratio produces a fractional size; SQLite stores whole pixels, so a clamped size is
+	// rounded here and the pane on screen is exactly the number that gets saved.
 	function clampHeight(value: number): number {
 		const max =
 			typeof window === 'undefined' ? 900 : Math.max(180, window.innerHeight - 76 - 220);
-		return Math.min(Math.max(value, 140), max);
+		return Math.round(Math.min(Math.max(value, 140), max));
 	}
 
 	function encode(): void {

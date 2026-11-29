@@ -58,6 +58,14 @@ describe('loadLayout', () => {
 		expect(await loadLayout('url')).toEqual({ width: null, height: MIN_PANE_PX });
 	});
 
+	it('reads a fractional row back as whole pixels', async () => {
+		window.localStorage.setItem(
+			'devtools.layout.xml',
+			JSON.stringify({ width: 678.6000366210938, height: null })
+		);
+		expect(await loadLayout('xml')).toEqual({ width: 679, height: null });
+	});
+
 	it('reads the desktop row and keeps the spelling it was stored with', async () => {
 		const { calls } = asDesktop({ 'rest-request:r-1': { width: 700, height: 260 } });
 		expect(await loadLayout(restRequestKey('r-1'))).toEqual({ width: 700, height: 260 });
@@ -105,5 +113,20 @@ describe('saveLayout', () => {
 		asDesktop(rows);
 		await saveLayout(wsdlOperationKey('svc::op'), { width: null, height: 410 });
 		expect(await loadLayout(wsdlOperationKey('svc::op'))).toEqual({ width: null, height: 410 });
+	});
+
+	it('sends whole pixels when a drag lands on a fractional one', async () => {
+		const { calls } = asDesktop({});
+		await saveLayout('xml', { width: 678.6000366210938, height: 260.4 });
+		expect(calls).toEqual([['save_layout', { key: 'xml', width: 679, height: 260 }]]);
+		expect(window.localStorage.getItem('devtools.layout.xml')).toBe(
+			JSON.stringify({ width: 679, height: 260 })
+		);
+	});
+
+	it('drops a size the browser could not measure instead of sending it', async () => {
+		const { calls } = asDesktop({});
+		await saveLayout('url', { width: Number.NaN, height: 320 });
+		expect(calls).toEqual([['save_layout', { key: 'url', width: null, height: 320 }]]);
 	});
 });

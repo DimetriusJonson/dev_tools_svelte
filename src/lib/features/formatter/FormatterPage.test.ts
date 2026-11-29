@@ -269,6 +269,22 @@ describe('XmlJsonFormatter', () => {
 		unmount(component);
 	});
 
+	it('stores a whole-pixel width when a zoomed drag lands between pixels', async () => {
+		window.localStorage.setItem('devtools.layout.xml', JSON.stringify({ width: 400, height: null }));
+
+		const component = render('xml');
+		await settle();
+
+		dragSeparator(get(t)('common.resizePanes'), 80.6);
+
+		expect(gridWidth()).toContain('481px');
+		expect(window.localStorage.getItem('devtools.layout.xml')).toBe(
+			JSON.stringify({ width: 481, height: null })
+		);
+
+		unmount(component);
+	});
+
 	it('keeps a separate pane width for each tool', async () => {
 		window.localStorage.setItem('devtools.layout.xml', JSON.stringify({ width: 400, height: null }));
 		window.localStorage.setItem('devtools.layout.json', JSON.stringify({ width: 500, height: null }));

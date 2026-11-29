@@ -60,9 +60,12 @@
 	// row and the two tools can have different pane widths.
 	const layoutKey = $derived(mode === 'xml' ? XML_LAYOUT_KEY : JSON_LAYOUT_KEY);
 
+	// A drag measures through getBoundingClientRect, so a browser zoom or a fractional device
+	// pixel ratio produces a fractional size; SQLite stores whole pixels, so a clamped size is
+	// rounded here and the pane on screen is exactly the number that gets saved.
 	function clampWidth(value: number): number {
 		const max = typeof window === 'undefined' ? 1200 : Math.max(360, window.innerWidth - 430);
-		return Math.min(Math.max(value, 320), max);
+		return Math.round(Math.min(Math.max(value, 320), max));
 	}
 
 	function currentOptions(): FormatOptions {

@@ -57,10 +57,20 @@ function clamp(size: number | null): number | null {
 	return size === null ? null : Math.max(size, MIN_PANE_PX);
 }
 
+/**
+ * A drag reads the pointer position through `getBoundingClientRect`, so a browser zoom or a
+ * fractional device-pixel ratio hands back something like `678.6`. SQLite stores whole pixels,
+ * so both directions round: a fractional value would make `save_layout` reject the whole call.
+ */
+function whole(size: number | null): number | null {
+	if (size === null || !Number.isFinite(size)) return null;
+	return Math.round(size);
+}
+
 function normalize(stored: LayoutSize | null): LayoutSize {
 	return {
-		width: clamp(stored?.width ?? null),
-		height: clamp(stored?.height ?? null)
+		width: whole(clamp(stored?.width ?? null)),
+		height: whole(clamp(stored?.height ?? null))
 	};
 }
 
@@ -78,10 +88,11 @@ export async function loadLayout(key: string): Promise<LayoutSize> {
 
 /** A size of `null` clears that side: a layout with neither size stops occupying a row. */
 export async function saveLayout(key: string, size: LayoutSize): Promise<void> {
-	writeLocal(key, size);
+	const row: LayoutSize = { width: whole(size.width), height: whole(size.height) };
+	writeLocal(key, row);
 	if (!isTauriRuntime()) return;
 	try {
-		await invokeCommand('save_layout', { key, width: size.width, height: size.height });
+		await invokeCommand('save_layout', { key, width: row.width, height: row.height });
 	} catch (error) {
 		console.warn('Failed to save the pane sizes to SQLite', error);
 	}
