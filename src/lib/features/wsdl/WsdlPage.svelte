@@ -139,6 +139,7 @@ import {
 	// A safe value is read only while the cURL dialog is open — the Raw preview keeps
 	// the mask. The same rule the REST page keeps for its export.
 	let secureDialog = $state(false);
+	let resetConfirmOpen = $state(false);
 	// The cURL export dropdown next to the copy button on the request `Raw` tab.
 	let curlMenu = $state<{ x: number; y: number } | null>(null);
 	// The export waiting for the dialog answer, so its buttons know what to copy.
@@ -326,8 +327,12 @@ import {
 		requestBody = detail.input_template;
 		dirty = true;
 		requestTab = 'xml';
+		resetConfirmOpen = false;
 	}
 
+	function confirmResetTemplate(): void {
+		resetConfirmOpen = true;
+	}
 	function transformResponse(kind: 'format' | 'unescape'): void {
 		if (responseLanguage !== 'json' && responseLanguage !== 'xml') return;
 		try {
@@ -1193,7 +1198,7 @@ import {
 									</button>
 									<button
 										type="button"
-										onclick={resetToTemplate}
+										onclick={confirmResetTemplate}
 										disabled={!detail.input_template}
 										class="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-all duration-150 hover:scale-110 hover:bg-white/5 hover:text-[var(--text)] active:scale-95 disabled:opacity-40"
 										title={$t('wsdl.resetTemplate')}
@@ -1581,4 +1586,49 @@ import {
 		</div>
 	</div>
 {/if}
+{/if}
+{#if resetConfirmOpen}
+	<div
+		class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+		role="dialog"
+		aria-modal="true"
+		aria-labelledby="wsdl-reset-confirm-heading"
+	>
+		<div
+			class="w-[420px] max-w-full rounded-xl border border-[var(--border-strong)] bg-[var(--panel-bg)] p-4 shadow-2xl"
+		>
+			<div class="flex items-start gap-3">
+				<Icon
+					name="warning"
+					size={20}
+					strokeWidth={1.9}
+					class="mt-0.5 shrink-0 text-[var(--danger-text)]"
+				/>
+				<p id="wsdl-reset-confirm-heading" class="text-sm leading-relaxed text-[var(--text)]">
+					{$t('wsdl.resetConfirm')}
+				</p>
+			</div>
+			<div class="mt-4 flex flex-wrap items-center gap-2">
+				<button
+					type="button"
+					onclick={() => {
+						resetToTemplate();
+						resetConfirmOpen = false;
+					}}
+					class="rounded-full bg-[var(--accent)] px-4 py-1.5 text-xs font-bold text-[var(--accent-text)] transition-all duration-150 hover:scale-105 hover:bg-[var(--accent-hover)] active:scale-95"
+				>
+					{$t('wsdl.resetConfirmYes')}
+				</button>
+				<button
+					type="button"
+					onclick={() => {
+						resetConfirmOpen = false;
+					}}
+					class="rounded-full px-4 py-1.5 text-xs font-bold text-[var(--text-muted)] transition-all duration-150 hover:scale-105 hover:bg-[var(--panel-bg-alt)] active:scale-95"
+				>
+					{$t('wsdl.resetConfirmNo')}
+				</button>
+			</div>
+		</div>
+	</div>
 {/if}
