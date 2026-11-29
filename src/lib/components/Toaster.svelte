@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { quintOut } from 'svelte/easing';
+	import { crossfade } from 'svelte/transition';
 	import Icon from '$lib/components/Icon.svelte';
 	import { t } from '$lib/stores/i18n';
 	import { toasts, dismissToast } from '$lib/stores/toast';
@@ -8,6 +10,26 @@
 		error: 'border-red-500/60 bg-red-800 text-white',
 		info: 'border-white/20 bg-[var(--toast-bg)] text-[var(--toast-text)]'
 	};
+
+	// Toast ids are never reused, so `crossfade` never pairs two elements: every entry and
+	// every exit runs `fallback`. The toast keeps its own computed transform and only scales
+	// and fades, so a dismissal (timer or the close button) starts from the visible state and
+	// never blinks. `key` must be passed, otherwise all toasts share the `undefined` key and
+	// a simultaneous add/remove would cross-fade two unrelated elements.
+	const [send, receive] = crossfade({
+		fallback(node) {
+			const style = getComputedStyle(node);
+			const transform = style.transform === 'none' ? '' : style.transform;
+			return {
+				duration: 240,
+				easing: quintOut,
+				css: (t) => `
+					transform: ${transform} scale(${0.9 + 0.1 * t});
+					opacity: ${t};
+				`
+			};
+		}
+	});
 </script>
 
 <div
@@ -17,7 +39,9 @@
 >
 	{#each $toasts as toast (toast.id)}
 		<div
-			class="fade-in pointer-events-auto relative flex w-full items-center rounded-xl border px-4 py-3 text-sm font-semibold shadow-xl {styles[
+			in:receive={{ key: toast.id }}
+			out:send={{ key: toast.id }}
+			class="pointer-events-auto relative flex w-full items-center rounded-xl border px-4 py-3 text-sm font-semibold shadow-xl {styles[
 				toast.kind
 			]}"
 		>
