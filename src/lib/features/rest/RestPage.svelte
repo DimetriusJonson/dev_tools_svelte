@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import CodeMirrorEditor from '$lib/components/CodeMirrorEditor.svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import PropertyEditor from '$lib/components/PropertyEditor.svelte';
-	import PropertyFilesEditor from '$lib/components/PropertyFilesEditor.svelte';
 	import RestExplorer from '$lib/features/rest/components/RestExplorer.svelte';
+	import RestReqParamsUrl from '$lib/features/rest/components/RestReqParamsUrl.svelte';
+	import RestReqParamsCommon from '$lib/features/rest/components/RestReqParamsCommon.svelte';
+	import RestReqParamsBody from '$lib/features/rest/components/RestReqParamsBody.svelte';
+	import RestResponsePanel from '$lib/features/rest/components/RestResponse.svelte';
 	import { t } from '$lib/stores/i18n';
-	import { isDark } from '$lib/stores/theme';
 	import { notify, notifyError } from '$lib/stores/toast';
 	import { copyText, readClipboardText } from '$lib/utils/clipboard';
 	import { formatContent } from '$lib/utils/formatters';
@@ -39,59 +39,27 @@
 		type RestResponse,
 		type ResponseTab
 	} from '$lib/services/rest';
-import {
-		buildCurl,
+	import {
+		buildCurl
 	} from '$lib/utils/curl/build';
-import {
+	import {
 		parseCurl,
 	} from '$lib/utils/curl/parse';
-import {
-		detectLanguageFromHeaders,
+	import {
 		multipartBoundary,
 	} from '$lib/utils/http/content-type';
-import {
-		parseCookies,
-		setCookieRows,
-	} from '$lib/utils/http/cookies';
-import {
-		filenameFromDisposition,
-		getHeader,
-		isAttachmentDisposition,
-	} from '$lib/utils/http/headers';
-import {
-		parseQuery,
-		updateUrlQuery,
-	} from '$lib/utils/http/query';
-import {
-		buildRawRequestPreview,
-		buildRawResponse,
-		byteLength,
-		formatRestSize,
-		formatRestTime,
-		resolveRequestBody,
-	} from '$lib/utils/http/raw-dump';
-import {
-		MULTIPART_TABS,
-		type CurlShell,
-		type PropertyKind,
-		type RequestValidationSource,
-		type RestFileRow,
-		type RestProperty,
-		type ValidationIssue,
-	} from '$lib/utils/http/types';
-import {
-		validateFileRow,
-		validateFileRows,
-		validateProperties,
-		validateQueryUrl,
-		validateRequest,
-		validateRowName,
-	} from '$lib/utils/validation/rules';
 	import {
-		blockedMessage,
-		propertyFieldHint,
-		validationMessage
-	} from '$lib/utils/validation';
+		setCookieRows
+	} from '$lib/utils/http/cookies';
+	import {
+		updateUrlQuery
+	} from '$lib/utils/http/query';
+	import {
+		buildRawRequestPreview,
+		resolveRequestBody
+	} from '$lib/utils/http/raw-dump';
+	import { blockedMessage } from '$lib/utils/validation';
+	import { validateRequest } from '$lib/utils/validation/rules';
 	import {
 		containsTemplate,
 		describeVarError,
@@ -105,12 +73,12 @@ import {
 		type VarValues
 	} from '$lib/utils/vars';
 	import { listGlobalVars, revealGlobalVar } from '$lib/services/vars';
+	import { buildResponseView, type RestResponseView } from './RestResponseView';
+	import type { CurlShell, RequestValidationSource, RestFileRow, RestProperty } from '$lib/utils/http/types';
 
-	const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
-	const BODY_TYPES: BodyType[] = ['json', 'xml', 'text', 'form', 'multipart'];
-	// The raw preview needs a boundary that does not change on every keystroke. The
-	// request itself always gets a fresh one from the encoder, so this marker is only
-	// the layout hint shown before a run.
+	// Raw request preview needs a boundary that does not change on every keystroke.
+	// The request itself always gets a fresh one from the encoder, so this marker is
+	// only the layout hint shown before a run.
 	const previewBoundary = multipartBoundary();
 
 	// The variables this page can substitute into a dump or a cURL command. Plain
@@ -120,8 +88,6 @@ import {
 	let secureDialog = $state(false);
 	// The export waiting for the answer, so the dialog's buttons know what to copy.
 	let pendingExport: { request: RestRequest; shell: CurlShell } | null = null;
-	// The cURL export dropdown next to the copy button on the request `Raw` tab.
-	let curlMenu = $state<{ x: number; y: number } | null>(null);
 
 	let projects = $state<RestProject[]>([]);
 	let requests = $state<RestRequest[]>([]);
@@ -146,8 +112,6 @@ import {
 	let resizingSplit = $state(false);
 	let resizingHeight = $state(false);
 	let saveTimer: ReturnType<typeof setTimeout> | undefined;
-
-	const dark = $derived($isDark);
 
 	interface RenderedRequest {
 		method: string;
@@ -186,40 +150,13 @@ import {
 
 	/** What the Raw tab shows before a run: plain values, safe ones as the mask. */
 	const dumpSource = $derived(active ? withValues(active, maskedValues(vars)) : null);
+
 	const filteredRequests = $derived(
 		activeProjectId
 			? requests.filter((request) => request.project_id === activeProjectId)
 			: requests
 	);
-	const queryRows = $derived(active ? parseQuery(active.url) : []);
-	const cookieRows = $derived(active ? parseCookies(active.headers) : []);
-	const effectiveBody = $derived(active ? resolveRequestBody(active) : '');
-	const savedResponseHeaders = $derived(active?.response_headers ?? []);
-	const responseHeaders = $derived(response?.headers ?? savedResponseHeaders);
-	const savedResponseBody = $derived(active?.response_body ?? '');
-	const responseLanguage = $derived(
-		response?.language ?? detectLanguageFromHeaders(savedResponseHeaders, savedResponseBody)
-	);
-	const responseContentType = $derived(
-		response?.content_type ?? getHeader(responseHeaders, 'content-type')
-	);
-	const attachmentHeader = $derived(getHeader(responseHeaders, 'content-disposition'));
-	const attachmentName = $derived(
-		response?.filename ?? filenameFromDisposition(attachmentHeader)
-	);
-	const isAttachment = $derived(
-		Boolean(response?.is_attachment) || isAttachmentDisposition(attachmentHeader)
-	);
-	const isBinary = $derived(
-		Boolean(response?.is_binary) ||
-			(!responseLanguage && responseContentType.length > 0 && !isAttachment)
-	);
-	const hasResponseText = $derived(responseText.length > 0);
-	const canFormatResponse = $derived(
-		responseLanguage === 'json' || responseLanguage === 'xml'
-	);
-	const canPreview = $derived(responseLanguage === 'html' && hasResponseText);
-	const showSaveCheckbox = $derived(!isAttachment && !isBinary);
+
 	const rawRequestText = $derived(
 		response?.raw_request ??
 			active?.raw_request ??
@@ -238,24 +175,28 @@ import {
 					)
 				: '')
 	);
-	const requestStatus = $derived(response?.status ?? null);
+
 	// `{{ name }}` is expanded by the desktop backend, which is the only place that can
 	// read the stored values. The browser build can only send the template verbatim.
 	const templateNames = $derived(active ? referencedVarNames(active) : []);
 	const hasTemplates = $derived(templateNames.length > 0);
 	const templatesNeedDesktop = $derived(hasTemplates && !isTauriRuntime());
-	const responseStatusLine = $derived(
-		response?.status_line ?? active?.response_status_line ?? ''
+
+	/** The response panel's view, projected from the finished answer. */
+	const responseView = $derived(
+		buildResponseView({
+			response,
+			savedBody: active?.response_body ?? '',
+			savedHeaders: active?.response_headers ?? [],
+			savedStatusLine: active?.response_status_line ?? '',
+			text: responseText
+		})
 	);
-	// The bytes as they arrived: never the formatted mirror, so `Raw` stays comparable
-	// with what the server actually sent, including for a response read back from SQLite.
-	const rawResponseText = $derived(
-		buildRawResponse(responseStatusLine, responseHeaders, response?.body ?? savedResponseBody)
-	);
-	const requestSize = $derived(
-		response ? response.size : savedResponseBody ? byteLength(savedResponseBody) : 0
-	);
-	const requestTime = $derived(response?.duration_ms ?? null);
+
+	/** Message that explains why a request cannot be sent, or `null` when it is valid. */
+	function validationFailure(request: RequestValidationSource): string | null {
+		return blockedMessage(validateRequest(request), $t);
+	}
 
 	function cloneRequest(request: RestRequest): RestRequest {
 		return {
@@ -434,89 +375,10 @@ import {
 		patchActive({ files: rows });
 	}
 
-	/** Cell-level hints for PropertyEditor: a localized reason, or `null` when valid. */
-	function hintFor(kind: PropertyKind) {
-		return (field: 'name' | 'value', row: RestProperty, index: number): string | null => {
-			// Query rows are decoded, so the raw URL decides which row is at fault.
-			if (kind === 'query') {
-				const issue = validateQueryUrl(active?.url ?? '').find(
-					(item) => item.row === index && item.field === field
-				);
-				return issue ? validationMessage(issue, $t) : null;
-			}
-			// A name is mandatory: the row is dropped on persistence and on the wire, so a
-			// value with a blank name would silently never be sent. `propertyFieldHint`
-			// checks that first, and it also covers the add-row draft (`index === -1`).
-			return propertyFieldHint(kind, field, row, index, $t);
-		};
-	}
-
-	/**
-	 * Cell-level hints for the file table. `value` is the file cell: a row that kept a
-	 * filename after a reload has no bytes left, and that is what this explains.
-	 */
-	function fileHint(field: 'name' | 'value', row: RestFileRow, index: number): string | null {
-		const issue = validateFileRow(row, index).find((item) => item.field === field);
-		return issue ? validationMessage(issue, $t) : null;
-	}
-
-	/** Message that explains why a request cannot be sent, or `null` when it is valid. */
-	function validationFailure(request: RequestValidationSource): string | null {
-		return blockedMessage(validateRequest(request), $t);
-	}
-
-	const headerIssues = $derived(active ? validateProperties('header', active.headers) : []);
-	const queryIssues = $derived(active ? validateQueryUrl(active.url) : []);
-	const cookieIssues = $derived(
-		active ? validateProperties('cookie', parseCookies(active.headers)) : []
-	);
-	const formIssues = $derived(
-		active && active.body_type === 'form' ? validateProperties('form', active.form) : []
-	);
-	const multipartFieldIssues = $derived(
-		active && active.body_type === 'multipart' ? validateProperties('multipart', active.multipart) : []
-	);
-	const multipartFileIssues = $derived(
-		active && active.body_type === 'multipart' ? validateFileRows(active.files) : []
-	);
-	// The Form tab is a container for two tables, so it is marked when either one fails.
-	const multipartIssues = $derived([...multipartFieldIssues, ...multipartFileIssues]);
-	// Which issues a body tab reports; tabs with no table never have any.
-	const bodyIssues = $derived<Record<BodyType, ValidationIssue[]>>({
-		json: [],
-		xml: [],
-		text: [],
-		form: formIssues,
-		multipart: multipartIssues
-	});
-	// The URL field is the source of the query rows, so it carries the same error.
-	const urlClass = $derived(
-		'h-11 min-w-0 flex-1 rounded-lg border bg-[var(--panel-bg)] px-3 font-mono text-sm text-[var(--text)] outline-none transition-colors duration-150 placeholder:text-[var(--text-muted)] disabled:opacity-50 ' +
-			(queryIssues.length
-				? 'border-[var(--danger)] focus-visible:ring-2 focus-visible:ring-[var(--danger)]'
-				: 'border-[var(--border-strong)] hover:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]')
-	);
-
-	function formatBody(): void {
-		if (!active) return;
-		if (active.body_type !== 'json' && active.body_type !== 'xml') return;
-		try {
-			patchActive({
-				body: formatContent(active.body_type, active.body, {
-					indent: 4,
-					doFormat: true,
-					doUnescape: false
-				})
-			});
-		} catch {
-			notify($t('formatter.invalid'), 'error');
-		}
-	}
-
 	function transformResponse(kind: 'format' | 'unescape'): void {
-		if (responseLanguage !== 'json' && responseLanguage !== 'xml') return;
+		if (responseView.language !== 'json' && responseView.language !== 'xml') return;
 		try {
-			responseText = formatContent(responseLanguage, responseText, {
+			responseText = formatContent(responseView.language, responseText, {
 				indent: 4,
 				doFormat: kind === 'format',
 				doUnescape: kind === 'unescape'
@@ -531,7 +393,7 @@ import {
 	}
 
 	async function copyRawResponse(): Promise<void> {
-		if (rawResponseText) await copyText(rawResponseText);
+		if (responseView.raw) await copyText(responseView.raw);
 	}
 
 	async function runRequest(): Promise<void> {
@@ -911,40 +773,6 @@ import {
 		await exportCurl(active, shell);
 	}
 
-	function openCurlMenu(event: MouseEvent): void {
-		event.stopPropagation();
-		if (curlMenu) {
-			curlMenu = null;
-			return;
-		}
-		const target = event.currentTarget as HTMLElement;
-		const rect = target.getBoundingClientRect();
-		curlMenu = {
-			x: Math.max(8, Math.min(rect.left, window.innerWidth - 228)),
-			y: Math.min(rect.bottom + 4, window.innerHeight - 150)
-		};
-	}
-
-	function closeCurlMenu(): void {
-		curlMenu = null;
-	}
-
-	function runCurlMenuAction(action: () => void): void {
-		action();
-		curlMenu = null;
-	}
-
-	function onWindowClick(event: MouseEvent): void {
-		const target = event.target as HTMLElement | null;
-		if (target && !target.isConnected) return;
-		if (target?.closest('[role="menu"], [role="dialog"]')) return;
-		curlMenu = null;
-	}
-
-	function onWindowKeydown(event: KeyboardEvent): void {
-		if (event.key === 'Escape') curlMenu = null;
-	}
-
 	async function downloadResponse(): Promise<void> {
 		if (!active) return;
 		const failure = validationFailure(active);
@@ -958,7 +786,7 @@ import {
 		}
 		// The name can come from the server's `content-disposition`, so it is reduced
 		// to a base name before it reaches the save dialog or the browser download.
-		const name = sharedFileName(attachmentName || 'response.bin');
+		const name = sharedFileName(responseView.attachmentName || 'response.bin');
 		const input = {
 			method: active.method,
 			url: active.url,
@@ -1107,7 +935,7 @@ import {
 	});
 </script>
 
-<svelte:window onresize={onWindowResize} onclick={onWindowClick} onkeydown={onWindowKeydown} />
+<svelte:window onresize={onWindowResize} />
 
 <div class="flex h-full min-h-0 gap-0 px-3 pb-3 pt-3">
 	<div class="h-full min-h-0 shrink-0" style="width: {explorerWidth}px;">
@@ -1141,54 +969,15 @@ import {
 	></div>
 
 	<div class="flex min-h-0 min-w-0 flex-1 flex-col">
-		<div class="flex h-14 shrink-0 items-center gap-2 pb-2">
-			<div class="relative w-[120px] shrink-0">
-				<select
-					value={active?.method ?? 'GET'}
-					onchange={(event) =>
-						patchActive({ method: (event.currentTarget as HTMLSelectElement).value })}
-					disabled={!active}
-					class="h-11 w-full appearance-none rounded-lg border border-[var(--border-strong)] bg-[var(--panel-bg)] px-3 pr-8 text-sm font-bold text-[var(--text)] outline-none transition-colors duration-150 hover:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent)] disabled:opacity-50"
-					aria-label={$t('rest.method')}
-				>
-					{#each METHODS as method (method)}
-						<option value={method}>{method}</option>
-					{/each}
-				</select>
-				<Icon
-					name="chevronDown"
-					size={15}
-					class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
-				/>
-			</div>
-
-			<input
-				value={active?.url ?? ''}
-				oninput={(event) => patchActive({ url: (event.currentTarget as HTMLInputElement).value })}
-				disabled={!active}
-				placeholder={$t('rest.urlPlaceholder')}
-				spellcheck="false"
-				autocapitalize="off"
-				autocorrect="off"
-				class={urlClass}
-				aria-label={$t('rest.url')}
-				aria-invalid={queryIssues.length > 0}
-				title={queryIssues.length ? validationMessage(queryIssues[0], $t) : undefined}
-			/>
-
-			<button
-				type="button"
-				onclick={runRequest}
-				disabled={!active}
-				class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-text)] transition-all duration-150 hover:scale-105 hover:bg-[var(--accent-hover)] active:scale-95 disabled:opacity-50 {running
-					? 'ring-2 ring-red-400 ring-offset-2 ring-offset-[var(--app-bg)]'
-					: ''}"
-				title={running ? $t('rest.abort') : $t('rest.execute')}
-				aria-label={running ? $t('rest.abort') : $t('rest.execute')}
-			>
-				<Icon name="globe" size={22} strokeWidth={2.1} class={running ? 'animate-spin' : ''} />
-			</button>
-		</div>
+		<RestReqParamsUrl
+			method={active?.method ?? 'GET'}
+			url={active?.url ?? ''}
+			disabled={!active}
+			running={running}
+			onmethod={(method) => patchActive({ method })}
+			onurl={(url) => patchActive({ url })}
+			onexecute={runRequest}
+		/>
 
 		{#if loading}
 			<div
@@ -1228,161 +1017,18 @@ import {
 						class="flex min-h-0 flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--panel-bg)] shadow-[var(--shadow)]"
 						style="height: {topHeight}px;"
 					>
-						<div class="flex h-11 shrink-0 items-center gap-1 border-b border-[var(--border)] px-2">
-							<button
-								type="button"
-								onclick={() => setRequestTab('headers')}
-								class="flex items-center gap-1 rounded-md px-3 py-1.5 text-sm font-bold transition-colors duration-150 {requestTab ===
-								'headers'
-									? 'bg-[var(--panel-bg-alt)] text-[var(--text)]'
-									: 'text-[var(--text-muted)] hover:text-[var(--text)]'}"
-							>
-								{$t('rest.tabHeaders')}
-								{#if headerIssues.length}
-									<span
-										class="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--danger)]"
-										title={validationMessage(headerIssues[0], $t)}
-									></span>
-								{/if}
-							</button>
-							<button
-								type="button"
-								onclick={() => setRequestTab('query')}
-								class="flex items-center gap-1 rounded-md px-3 py-1.5 text-sm font-bold transition-colors duration-150 {requestTab ===
-								'query'
-									? 'bg-[var(--panel-bg-alt)] text-[var(--text)]'
-									: 'text-[var(--text-muted)] hover:text-[var(--text)]'}"
-							>
-								{$t('rest.tabQuery')}
-								{#if queryIssues.length}
-									<span
-										class="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--danger)]"
-										title={validationMessage(queryIssues[0], $t)}
-									></span>
-								{/if}
-							</button>
-							<button
-								type="button"
-								onclick={() => setRequestTab('cookies')}
-								class="flex items-center gap-1 rounded-md px-3 py-1.5 text-sm font-bold transition-colors duration-150 {requestTab ===
-								'cookies'
-									? 'bg-[var(--panel-bg-alt)] text-[var(--text)]'
-									: 'text-[var(--text-muted)] hover:text-[var(--text)]'}"
-							>
-								{$t('rest.tabCookies')}
-								{#if cookieIssues.length}
-									<span
-										class="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--danger)]"
-										title={validationMessage(cookieIssues[0], $t)}
-									></span>
-								{/if}
-							</button>
-							<button
-								type="button"
-								onclick={() => setRequestTab('raw')}
-								title={$t('rest.rawRequestHint')}
-								class="rounded-md px-3 py-1.5 text-sm font-bold transition-colors duration-150 {requestTab ===
-								'raw'
-									? 'bg-[var(--panel-bg-alt)] text-[var(--text)]'
-									: 'text-[var(--text-muted)] hover:text-[var(--text)]'}"
-							>
-								{$t('rest.rawRequest')}
-							</button>
-						</div>
-						{#if requestTab === 'raw'}
-							<div class="flex min-h-0 flex-1 flex-col gap-2 p-2">
-								<div class="ml-auto flex shrink-0 flex-wrap items-center gap-2">
-									<button
-										type="button"
-										onclick={openCurlMenu}
-										class="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-all duration-150 hover:scale-110 hover:bg-white/5 hover:text-[var(--text)] active:scale-95"
-										title={$t('rest.curlMenu')}
-										aria-label={$t('rest.curlMenu')}
-									>
-										<Icon name="more" size={18} strokeWidth={3} />
-									</button>
-									{#if curlMenu}
-										<div
-											class="fixed z-50 w-40 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--panel-bg)] py-1 shadow-2xl"
-											style="left: {curlMenu.x}px; top: {curlMenu.y}px;"
-											role="menu"
-										>
-											<button
-												type="button"
-												onclick={() => runCurlMenuAction(() => void copyRawCurl('posix'))}
-												class="block w-full px-3 py-2 text-left text-sm font-semibold text-[var(--text)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--accent-text)]"
-												role="menuitem"
-											>
-												{$t('rest.copyCurlPosix')}
-											</button>
-											<button
-												type="button"
-												onclick={() => runCurlMenuAction(() => void copyRawCurl('windows'))}
-												class="block w-full px-3 py-2 text-left text-sm font-semibold text-[var(--text)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--accent-text)]"
-												role="menuitem"
-											>
-												{$t('rest.copyCurlWindows')}
-											</button>
-										</div>
-									{/if}
-								</div>
-								{#if hasTemplates}
-									<p class="shrink-0 text-xs leading-relaxed text-[var(--text-muted)]">
-										{$t('vars.rawHint')}
-									</p>
-								{/if}
-								<div class="min-h-0 flex-1">
-									<CodeMirrorEditor
-										value={rawRequestText}
-										language="text"
-										dark={dark}
-										readonly={true}
-										ariaLabel={$t('rest.rawRequestHint')}
-									/>
-								</div>
-							</div>
-						{:else}
-							<div class="min-h-0 flex-1 p-2">
-								{#if requestTab === 'headers'}
-									<PropertyEditor
-										rows={active.headers}
-										onchange={onHeadersChange}
-										fieldHint={hintFor('header')}
-										nameLabel={$t('rest.headerName')}
-										valueLabel={$t('rest.headerValue')}
-										namePlaceholder={$t('rest.headerName')}
-										valuePlaceholder={$t('rest.headerValue')}
-										addLabel={$t('rest.addProperty')}
-										removeLabel={$t('rest.removeProperty')}
-										headerAutocomplete={true}
-									/>
-								{:else if requestTab === 'query'}
-									<PropertyEditor
-										rows={queryRows}
-										onchange={onQueryChange}
-										fieldHint={hintFor('query')}
-										nameLabel={$t('rest.paramName')}
-										valueLabel={$t('rest.paramValue')}
-										namePlaceholder={$t('rest.paramName')}
-										valuePlaceholder={$t('rest.paramValue')}
-										addLabel={$t('rest.addProperty')}
-										removeLabel={$t('rest.removeProperty')}
-									/>
-								{:else}
-									<PropertyEditor
-										rows={cookieRows}
-										onchange={onCookiesChange}
-										fieldHint={hintFor('cookie')}
-										nameLabel={$t('rest.cookieName')}
-										valueLabel={$t('rest.cookieValue')}
-										namePlaceholder={$t('rest.cookieName')}
-										valuePlaceholder={$t('rest.cookieValue')}
-										addLabel={$t('rest.addProperty')}
-										removeLabel={$t('rest.removeProperty')}
-									/>
-								{/if}
-							</div>
-						{/if}
+						<RestReqParamsCommon
+							headers={active.headers}
+							url={active.url}
+							tab={requestTab}
+							rawText={rawRequestText}
+							hasTemplates={hasTemplates}
+							ontab={setRequestTab}
+							onheaders={onHeadersChange}
+							onquery={onQueryChange}
+							oncookies={onCookiesChange}
+							oncopycurl={copyRawCurl}
+						/>
 					</section>
 
 					<div
@@ -1394,132 +1040,20 @@ import {
 						onpointerdown={startHeightResize}
 					></div>
 
-					<section
-						class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--panel-bg)] shadow-[var(--shadow)]"
-					>
-						<div class="flex h-11 shrink-0 items-center gap-1 border-b border-[var(--border)] px-2">
-							{#each BODY_TYPES as bodyType (bodyType)}
-								<button
-									type="button"
-									onclick={() => setBodyType(bodyType)}
-									class="flex items-center gap-1 rounded-md px-3 py-1.5 text-sm font-bold transition-colors duration-150 {active.body_type ===
-									bodyType
-										? 'bg-[var(--panel-bg-alt)] text-[var(--text)]'
-										: 'text-[var(--text-muted)] hover:text-[var(--text)]'}"
-								>
-									{$t(`rest.body.${bodyType}`)}
-									{#if bodyIssues[bodyType].length}
-										<span
-											class="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--danger)]"
-											title={validationMessage(bodyIssues[bodyType][0], $t)}
-										></span>
-									{/if}
-								</button>
-							{/each}
-							{#if active.body_type === 'json' || active.body_type === 'xml'}
-								<button
-									type="button"
-									onclick={formatBody}
-									class="ml-auto flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-all duration-150 hover:scale-110 hover:bg-white/5 hover:text-[var(--text)] active:scale-95"
-									title={$t('common.format')}
-									aria-label={$t('common.format')}
-								>
-									<Icon
-										name={active.body_type === 'json' ? 'braces' : 'alignLeft'}
-										size={18}
-										strokeWidth={1.9}
-									/>
-								</button>
-							{/if}
-						</div>
-						<div class="min-h-0 flex-1 overflow-hidden">
-							{#if active.body_type === 'form'}
-								<div class="h-full p-2">
-									<PropertyEditor
-										rows={active.form}
-										onchange={onFormChange}
-										fieldHint={hintFor('form')}
-										nameLabel={$t('rest.paramName')}
-										valueLabel={$t('rest.paramValue')}
-										namePlaceholder={$t('rest.paramName')}
-										valuePlaceholder={$t('rest.paramValue')}
-										addLabel={$t('rest.addProperty')}
-										removeLabel={$t('rest.removeProperty')}
-									/>
-								</div>
-							{:else if active.body_type === 'multipart'}
-								<div class="flex h-full flex-col">
-									<div class="flex shrink-0 items-center gap-1 px-2 pt-2">
-										{#each MULTIPART_TABS as tab (tab)}
-											<button
-												type="button"
-												onclick={() => setMultipartTab(tab)}
-												class="flex items-center gap-1 rounded-md px-3 py-1 text-sm font-bold transition-colors duration-150 {multipartTab ===
-												tab
-													? 'bg-[var(--row-active)] text-[var(--text)]'
-													: 'text-[var(--text-muted)] hover:text-[var(--text)]'}"
-											>
-												{$t(`rest.multipart.${tab}`)}
-												{#if tab === 'fields' && multipartFieldIssues.length}
-													<span
-														class="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--danger)]"
-														title={validationMessage(multipartFieldIssues[0], $t)}
-													></span>
-												{:else if tab === 'files' && multipartFileIssues.length}
-													<span
-														class="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--danger)]"
-														title={validationMessage(multipartFileIssues[0], $t)}
-													></span>
-												{/if}
-											</button>
-										{/each}
-									</div>
-									<div class="min-h-0 flex-1 p-2">
-										{#if multipartTab === 'fields'}
-											<PropertyEditor
-												rows={active.multipart}
-												onchange={onMultipartFieldChange}
-												fieldHint={hintFor('multipart')}
-												nameLabel={$t('rest.multipart.fieldName')}
-												valueLabel={$t('rest.multipart.fieldValue')}
-												namePlaceholder={$t('rest.multipart.fieldName')}
-												valuePlaceholder={$t('rest.multipart.fieldValue')}
-												addLabel={$t('rest.addProperty')}
-												removeLabel={$t('rest.removeProperty')}
-											/>
-										{:else}
-											<PropertyFilesEditor
-												rows={active.files}
-												onchange={onMultipartFileChange}
-												fieldHint={fileHint}
-												nameLabel={$t('rest.multipart.partName')}
-												fileLabel={$t('rest.multipart.file')}
-												namePlaceholder={$t('rest.multipart.partName')}
-												filePlaceholder={$t('rest.multipart.noFile')}
-												addLabel={$t('rest.multipart.addFile')}
-												removeLabel={$t('rest.multipart.removeFile')}
-												pickLabel={$t('rest.multipart.pickFile')}
-												pickTitle={$t('rest.multipart.pickTitle')}
-											/>
-										{/if}
-									</div>
-								</div>
-							{:else}
-								<CodeMirrorEditor
-									value={active.body}
-									language={active.body_type === 'json'
-										? 'json'
-										: active.body_type === 'xml'
-											? 'xml'
-											: 'text'}
-									dark={dark}
-									placeholder={$t('rest.bodyPlaceholder')}
-									ariaLabel={$t('rest.body')}
-									onchange={(next) => patchActive({ body: next })}
-								/>
-							{/if}
-						</div>
-					</section>
+					<RestReqParamsBody
+						bodyType={active.body_type}
+						body={active.body}
+						form={active.form}
+						multipart={active.multipart}
+						files={active.files}
+						multipartTab={multipartTab}
+						onbodytype={setBodyType}
+						onbody={(body) => patchActive({ body })}
+						onform={onFormChange}
+						onmultipartfields={onMultipartFieldChange}
+						onfiles={onMultipartFileChange}
+						onmultiparttab={setMultipartTab}
+					/>
 				</div>
 
 				<div
@@ -1530,264 +1064,20 @@ import {
 					onpointerdown={startSplitResize}
 				></div>
 
-				<section
-					class="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--panel-bg)] shadow-[var(--shadow)]"
-				>
-					<div class="flex h-11 shrink-0 items-center gap-1 border-b border-[var(--border)] px-2">
-						<button
-							type="button"
-							onclick={() => setResponseTab('response')}
-							class="rounded-md px-3 py-1.5 text-sm font-bold transition-colors duration-150 {responseTab ===
-							'response'
-								? 'bg-[var(--panel-bg-alt)] text-[var(--text)]'
-								: 'text-[var(--text-muted)] hover:text-[var(--text)]'}"
-						>
-							{$t('rest.response')}
-						</button>
-						<button
-							type="button"
-							onclick={() => setResponseTab('headers')}
-							class="rounded-md px-3 py-1.5 text-sm font-bold transition-colors duration-150 {responseTab ===
-							'headers'
-								? 'bg-[var(--panel-bg-alt)] text-[var(--text)]'
-								: 'text-[var(--text-muted)] hover:text-[var(--text)]'}"
-						>
-							{$t('rest.tabHeaders')}
-						</button>
-						<button
-							type="button"
-							onclick={() => setResponseTab('raw')}
-							title={$t('rest.rawResponseHint')}
-							class="rounded-md px-3 py-1.5 text-sm font-bold transition-colors duration-150 {responseTab ===
-							'raw'
-								? 'bg-[var(--panel-bg-alt)] text-[var(--text)]'
-								: 'text-[var(--text-muted)] hover:text-[var(--text)]'}"
-						>
-							{$t('rest.rawResponse')}
-						</button>
-					</div>
-
-					{#if responseTab === 'response'}
-						<div
-							class="flex min-h-11 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-[var(--border)] px-3 py-1.5"
-						>
-							<span class="text-xs font-semibold text-[var(--text-muted)]">
-								{$t('rest.status')}:
-								<span class="ml-1 text-sm font-bold text-[var(--text)]">
-									{requestStatus ?? '—'}
-								</span>
-							</span>
-							<span class="text-xs font-semibold text-[var(--text-muted)]">
-								{$t('rest.size')}:
-								<span class="ml-1 text-sm font-bold text-[var(--text)]">
-									{formatRestSize(requestSize)}
-								</span>
-							</span>
-							<span class="text-xs font-semibold text-[var(--text-muted)]">
-								{$t('rest.time')}:
-								<span class="ml-1 text-sm font-bold text-[var(--text)]">
-									{requestTime === null ? '—' : formatRestTime(requestTime)}
-								</span>
-							</span>
-
-							{#if showSaveCheckbox}
-								<label class="flex cursor-pointer select-none items-center gap-1.5 text-xs font-semibold text-[var(--text)]">
-									<input
-										type="checkbox"
-										checked={active.save_response}
-										onchange={(event) =>
-											toggleSaveResponse((event.currentTarget as HTMLInputElement).checked)}
-										class="h-4 w-4 accent-[var(--accent)]"
-									/>
-									{$t('rest.save')}
-								</label>
-							{/if}
-
-							<div class="ml-auto flex items-center gap-1">
-								{#if canFormatResponse}
-									<button
-										type="button"
-										onclick={() => transformResponse('format')}
-										disabled={!hasResponseText}
-										class="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-all duration-150 hover:scale-110 hover:bg-white/5 hover:text-[var(--text)] active:scale-95 disabled:opacity-40"
-										title={$t('common.format')}
-										aria-label={$t('common.format')}
-									>
-										<Icon name="alignLeft" size={18} strokeWidth={1.9} />
-									</button>
-									<button
-										type="button"
-										onclick={() => transformResponse('unescape')}
-										disabled={!hasResponseText}
-										class="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-all duration-150 hover:scale-110 hover:bg-white/5 hover:text-[var(--text)] active:scale-95 disabled:opacity-40"
-										title={$t('formatter.unescape')}
-										aria-label={$t('formatter.unescape')}
-									>
-										<Icon name="eraser" size={18} strokeWidth={1.9} />
-									</button>
-								{/if}
-								{#if canPreview}
-									<button
-										type="button"
-										onclick={() => (previewEnabled = !previewEnabled)}
-										class="flex h-8 w-8 items-center justify-center rounded-md transition-all duration-150 hover:scale-110 hover:bg-white/5 active:scale-95 {previewEnabled
-											? 'text-[var(--accent)]'
-											: 'text-[var(--text-muted)] hover:text-[var(--text)]'}"
-										title={$t('rest.preview')}
-										aria-label={$t('rest.preview')}
-									>
-										<Icon name="eye" size={18} strokeWidth={1.9} />
-									</button>
-								{/if}
-								{#if isAttachment || isBinary}
-									<button
-										type="button"
-										onclick={downloadResponse}
-										disabled={downloading}
-										class="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-all duration-150 hover:scale-110 hover:bg-white/5 hover:text-[var(--text)] active:scale-95 disabled:opacity-40"
-										title={$t('rest.download')}
-										aria-label={$t('rest.download')}
-									>
-										<Icon name="download" size={18} strokeWidth={1.9} />
-									</button>
-								{/if}
-								<button
-									type="button"
-									onclick={copyResponse}
-									disabled={!hasResponseText}
-									class="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-all duration-150 hover:scale-110 hover:bg-white/5 hover:text-[var(--text)] active:scale-95 disabled:opacity-40"
-									title={$t('common.copy')}
-									aria-label={$t('common.copy')}
-								>
-									<Icon name="copy" size={18} strokeWidth={1.9} />
-								</button>
-							</div>
-						</div>
-
-						<div class="min-h-0 flex-1">
-							{#if isAttachment || isBinary}
-								<div class="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-									<div
-										class="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--secondary-bg)] text-[var(--secondary-text)]"
-									>
-										<Icon name="file" size={26} />
-									</div>
-									<p class="text-sm font-bold text-[var(--text)]">
-										{isAttachment ? $t('rest.attachment') : $t('rest.binary')}
-									</p>
-									<p class="max-w-sm text-xs text-[var(--text-muted)]">
-										{isAttachment ? $t('rest.attachmentHint') : $t('rest.binaryHint')}
-									</p>
-									{#if attachmentName}
-										<p class="max-w-full truncate text-xs font-semibold text-[var(--text)]">
-											{attachmentName}
-										</p>
-									{/if}
-									<button
-										type="button"
-										onclick={downloadResponse}
-										disabled={downloading}
-										class="inline-flex items-center gap-2 rounded-full bg-[var(--accent)] px-5 py-2.5 text-sm font-bold text-[var(--accent-text)] transition-all duration-150 hover:scale-105 hover:bg-[var(--accent-hover)] active:scale-95 disabled:opacity-50"
-									>
-										<Icon name="download" size={17} />
-										{$t('rest.download')}
-									</button>
-								</div>
-							{:else if !hasResponseText}
-								<div class="flex h-full items-center justify-center px-6 text-center">
-									<p class="text-sm font-semibold text-[var(--text-muted)]">
-										{$t('rest.noResponse')}
-									</p>
-								</div>
-							{:else if previewEnabled && canPreview}
-								<iframe
-									title={$t('rest.preview')}
-									sandbox=""
-									referrerpolicy="no-referrer"
-									srcdoc={responseText}
-									class="h-full w-full border-0 bg-white"
-								></iframe>
-							{:else}
-								<CodeMirrorEditor
-									value={responseText}
-									language={responseLanguage ?? 'text'}
-									dark={dark}
-									readonly={true}
-									ariaLabel={$t('rest.response')}
-								/>
-							{/if}
-						</div>
-					{:else if responseTab === 'headers'}
-						<div class="min-h-0 flex-1 overflow-y-auto">
-							{#if responseHeaders.length === 0}
-								<p class="px-4 py-6 text-center text-xs font-semibold text-[var(--text-muted)]">
-									{$t('rest.noResponseHeaders')}
-								</p>
-							{:else}
-								<table class="w-full table-fixed text-left text-sm">
-									<thead class="sticky top-0 bg-[var(--panel-bg)]">
-										<tr class="border-b border-[var(--border)]">
-											<th class="w-1/2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)]">
-												{$t('rest.headerName')}
-											</th>
-											<th class="w-1/2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)]">
-												{$t('rest.headerValue')}
-											</th>
-										</tr>
-									</thead>
-									<tbody>
-										{#each responseHeaders as header, index (index)}
-											<tr class="border-b border-[var(--border)]">
-												<td class="break-words px-3 py-2 align-top font-semibold text-[var(--text)]">
-													{header.name}
-												</td>
-												<td class="break-all px-3 py-2 align-top text-[var(--text)]">
-													{header.value}
-												</td>
-											</tr>
-										{/each}
-									</tbody>
-								</table>
-							{/if}
-						</div>
-					{:else}
-						<div class="flex min-h-0 flex-1 flex-col">
-							<div class="flex shrink-0 items-center gap-2 px-3 py-2">
-								<span class="text-xs font-semibold text-[var(--text-muted)]">
-									{$t('rest.status')}:
-									<span class="ml-1 text-sm font-bold text-[var(--text)]">
-										{requestStatus ?? '—'}
-									</span>
-								</span>
-								<span class="text-xs font-semibold text-[var(--text-muted)]">
-									{$t('rest.size')}:
-									<span class="ml-1 text-sm font-bold text-[var(--text)]">
-										{formatRestSize(requestSize)}
-									</span>
-								</span>
-								<button
-									type="button"
-									onclick={copyRawResponse}
-									disabled={!rawResponseText}
-									class="ml-auto flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-all duration-150 hover:scale-110 hover:bg-white/5 hover:text-[var(--text)] active:scale-95 disabled:opacity-40"
-									title={$t('common.copy')}
-									aria-label={$t('common.copy')}
-								>
-									<Icon name="copy" size={18} strokeWidth={1.9} />
-								</button>
-							</div>
-							<div class="min-h-0 flex-1">
-								<CodeMirrorEditor
-									value={rawResponseText}
-									language="text"
-									dark={dark}
-									readonly={true}
-									ariaLabel={$t('rest.rawResponseHint')}
-								/>
-							</div>
-						</div>
-					{/if}
-				</section>
+				<RestResponsePanel
+					view={responseView}
+					preview={previewEnabled}
+					saveResponse={active.save_response}
+					downloading={downloading}
+					tab={responseTab}
+					ontab={setResponseTab}
+					ontogglesave={toggleSaveResponse}
+					ontransform={transformResponse}
+					onpreview={() => (previewEnabled = !previewEnabled)}
+					ondownload={downloadResponse}
+					oncopy={copyResponse}
+					oncopyraw={copyRawResponse}
+				/>
 			</div>
 		{/if}
 	</div>
