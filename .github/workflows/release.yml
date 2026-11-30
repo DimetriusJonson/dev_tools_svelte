@@ -5,8 +5,10 @@ name: Release
 #   git tag v0.3.0 && git push origin v0.3.0
 #
 # `CHANGELOG.md` must carry a `## [<version>]` section for that tag: preflight
-# checks it before anything is built, and `publish` copies it into the release
-# description, so the release page and the changelog never drift apart.
+# checks it before anything is built, `build` passes it to tauri-action as
+# `releaseBody` (so it becomes `notes` in `latest.json`, the text the in-app
+# update banner shows) and `publish` copies it into the release description, so
+# the release page, the update banner and the changelog never drift apart.
 #
 # A push to `main` runs only `preflight` (checks, no bundles, no release), and
 # `workflow_dispatch` builds the bundles and uploads them as workflow artifacts
@@ -51,6 +53,12 @@ jobs:
   preflight:
     name: Checks
     runs-on: ubuntu-22.04
+    # `body` is the `## [<version>]` section of CHANGELOG.md. `build` hands it to
+    # tauri-action as `releaseBody`, which is what the action writes into
+    # `notes` of latest.json — the text the in-app update banner shows. One
+    # source for the release page, the changelog and the banner.
+    outputs:
+      body: ${{ steps.notes.outputs.body }}
     steps:
       - uses: actions/checkout@v4
 
@@ -128,6 +136,28 @@ jobs:
             echo "::error::CHANGELOG.md has no '## [$version]' section, so the release would have no description"
             exit 1
           fi
+
+      - name: Release notes for latest.json
+        # `releaseBody` used to be a static install-instructions text, which is
+        # what installed clients showed in the update banner. The banner now
+        # shows the changelog section of this version instead, so the notes are
+        # extracted here once and passed to every build as a job output.
+        # The section is absent on a `workflow_dispatch` run of an unreleased
+        # version; the output is then empty and no release is created anyway.
+        id: notes
+        run: |
+          set -euo pipefail
+          version="$(jq -r '.version' src-tauri/tauri.conf.json)"
+          awk -v heading="## [$version]" '
+            index($0, heading) == 1 { inside = 1; next }
+            inside && /^## / { exit }
+            inside { print }
+          ' CHANGELOG.md > notes.md
+          {
+            echo 'body<<__RELEASE_NOTES_EOF__'
+            cat notes.md
+            echo '__RELEASE_NOTES_EOF__'
+          } >> "$GITHUB_OUTPUT"
 
       - name: Updater signing key is present
         if: startsWith(github.ref, 'refs/tags/')
@@ -215,21 +245,10 @@ jobs:
           # uploaded to a release and the bundles stay workflow artifacts.
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && 'v__VERSION__' || '' }}
           releaseName: ${{ startsWith(github.ref, 'refs/tags/') && 'WebDev Useful Tools v__VERSION__' || '' }}
-          # This text becomes `notes` in latest.json, so it is what the update
-          # banner shows in the app.
-          releaseBody: |
-            Install the package for your platform:
-
-            - Windows: `*_x64_en-US.msi`
-            - macOS: `*.dmg` (the updater uses the matching `*.app.tar.gz`)
-            - Linux: `*.AppImage` or `*.deb`
-
-            Every bundle has a `.sig` next to it, and `latest.json` is the manifest
-            installed builds read: they check this release and offer to install the
-            new version.
-
-            Приложение само проверяет этот релиз и предлагает установить новую
-            версию. Установленные сборки читают `latest.json` этого релиза.
+          # `latest.json > notes` (what the update banner shows) and the release
+          # body are the `## [<version>]` section of CHANGELOG.md, produced by
+          # the `preflight` job. Nothing is hardcoded here.
+          releaseBody: ${{ needs.preflight.outputs.body }}
           releaseDraft: true
           prerelease: false
           # `windows.installMode` is `passive`, which hands the .msi to `msiexec /passive`,
@@ -295,6 +314,15 @@ jobs:
             exit 1
           fi
           jq -e '.pub_date | length > 0' latest.json > /dev/null
+          # `notes` is the changelog section carried into the update banner. An
+          # empty one means the preflight extraction produced nothing and the
+          # banner would show no description at all.
+          notes_bytes="$(jq -r '.notes | length' latest.json)"
+          if [ "$notes_bytes" -lt 1 ]; then
+            echo "::error::latest.json has no notes; the update banner would show an empty description"
+            exit 1
+          fi
+          echo "latest.json notes: $notes_bytes bytes"
           for platform in windows-x86_64 linux-x86_64 darwin-x86_64 darwin-aarch64; do
             jq -e --arg platform "$platform" '.platforms[$platform].signature | length > 20' latest.json > /dev/null
             jq -e --arg platform "$platform" '.platforms[$platform].url | startswith("https://api.github.com")' latest.json > /dev/null
