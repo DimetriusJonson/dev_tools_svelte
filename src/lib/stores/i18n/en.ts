@@ -246,6 +246,7 @@ export const en: Dictionary = {
 	'wsdl.filterEmpty': 'No operation matches the filter',
 	'wsdl.fileMenu': 'File actions',
 	'wsdl.executeFile': 'Execute',
+	'wsdl.copyFileUrl': 'Copy URL to clipboard',
 	'wsdl.deleteFile': 'Delete',
 	'wsdl.deleteConfirm': 'Delete “{name}” with its services, operations and responses?',
 	'wsdl.fileDeleted': 'WSDL file deleted',

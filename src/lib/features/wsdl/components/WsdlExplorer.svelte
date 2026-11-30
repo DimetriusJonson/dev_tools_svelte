@@ -20,6 +20,7 @@
 		onCancelImport,
 		onSelectOperation,
 		onExecuteFile,
+		onCopyFileUrl,
 		onDeleteFile
 	}: {
 		projects?: WsdlProject[];
@@ -38,6 +39,7 @@
 		onCancelImport: () => void;
 		onSelectOperation: (id: string) => void;
 		onExecuteFile: (fileId: string) => void;
+		onCopyFileUrl: (url: string) => void;
 		onDeleteFile: (fileId: string) => void;
 	} = $props();
 
@@ -230,6 +232,18 @@
 		event.stopPropagation();
 		closeMenus();
 		action(id);
+	}
+
+	/**
+	 * The copy item works on the url the import stored for that file rather than
+	 * on its id, so the row is looked up before the menu state is dropped.
+	 */
+	function withFileUrl(event: MouseEvent, action: (url: string) => void): void {
+		const url = files.find((file) => file.id === fileMenu?.id)?.source_url;
+		if (!url) return;
+		event.stopPropagation();
+		closeMenus();
+		action(url);
 	}
 
 	/** Swaps the file menu for the delete confirmation; the panel itself stays open. */
@@ -609,6 +623,14 @@
 				role="menuitem"
 			>
 				{$t('wsdl.executeFile')}
+			</button>
+			<button
+				type="button"
+				onclick={(event) => withFileUrl(event, onCopyFileUrl)}
+				class="block w-full px-3 py-2 text-left text-sm font-semibold text-[var(--text)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--accent-text)]"
+				role="menuitem"
+			>
+				{$t('wsdl.copyFileUrl')}
 			</button>
 			<button
 				type="button"

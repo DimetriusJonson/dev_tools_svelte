@@ -817,6 +817,11 @@ import {
 		}
 	}
 
+	/** Copies the address the import stored for the file; the row's tooltip holds the same text. */
+	async function copyFileUrl(url: string): Promise<void> {
+		if (url) await copyText(url);
+	}
+
 	/**
 	 * Sends the envelope for one operation. The HTTP call is the REST backend's, so the
 	 * cancellation path is `cancel_rest_request` too, and a SOAP fault arrives as a
@@ -1093,6 +1098,7 @@ import {
 				onCancelImport={cancelImport}
 				onSelectOperation={selectOperation}
 				onExecuteFile={(fileId) => void executeFile(fileId)}
+				onCopyFileUrl={(url) => void copyFileUrl(url)}
 				onDeleteFile={(fileId) => void deleteFile(fileId)}
 			/>
 		</div>

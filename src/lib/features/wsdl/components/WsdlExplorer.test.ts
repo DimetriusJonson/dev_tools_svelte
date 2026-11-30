@@ -59,6 +59,7 @@ interface Props {
 	onCancelImport: () => void;
 	onSelectOperation: (id: string) => void;
 	onExecuteFile: (fileId: string) => void;
+	onCopyFileUrl: (url: string) => void;
 	onDeleteFile: (fileId: string) => void;
 }
 
@@ -71,6 +72,7 @@ interface Spies {
 	onCancelImport: Mock<() => void>;
 	onSelectOperation: Mock<(id: string) => void>;
 	onExecuteFile: Mock<(fileId: string) => void>;
+	onCopyFileUrl: Mock<(url: string) => void>;
 	onDeleteFile: Mock<(fileId: string) => void>;
 }
 
@@ -86,6 +88,7 @@ function render(props: Partial<Props> = {}): Spies {
 		onCancelImport: vi.fn(() => {}),
 		onSelectOperation: vi.fn((_id: string) => {}),
 		onExecuteFile: vi.fn((_fileId: string) => {}),
+		onCopyFileUrl: vi.fn((_url: string) => {}),
 		onDeleteFile: vi.fn((_fileId: string) => {})
 	};
 	component = mount(WsdlExplorer, {
@@ -105,6 +108,7 @@ function render(props: Partial<Props> = {}): Spies {
 			onCancelImport: props.onCancelImport ?? spies.onCancelImport,
 			onSelectOperation: props.onSelectOperation ?? spies.onSelectOperation,
 			onExecuteFile: props.onExecuteFile ?? spies.onExecuteFile,
+			onCopyFileUrl: props.onCopyFileUrl ?? spies.onCopyFileUrl,
 			onDeleteFile: props.onDeleteFile ?? spies.onDeleteFile
 		}
 	});
@@ -208,7 +212,7 @@ describe('WsdlExplorer file menu', () => {
 		const spies = render();
 
 		click(fileActions());
-		expect(menuItems().map((menuItem) => menuItem.textContent?.trim())).toEqual(['Execute', 'Delete']);
+		expect(menuItems().map((menuItem) => menuItem.textContent?.trim())).toEqual(['Execute', 'Copy URL to clipboard', 'Delete']);
 
 		click(item('Delete'));
 		expect(spies.onDeleteFile).not.toHaveBeenCalled();
@@ -242,11 +246,42 @@ describe('WsdlExplorer file menu', () => {
 		expect(menuItems()).toHaveLength(0);
 	});
 
+	it('copies the url the import stored for the file', () => {
+		const spies = render({ files: [file, stockFile], activeOperationId: operation.id });
+
+		click(fileActions());
+		click(item('Copy URL to clipboard'));
+
+		expect(spies.onCopyFileUrl).toHaveBeenCalledWith(file.source_url);
+		expect(spies.onExecuteFile).not.toHaveBeenCalled();
+		expect(spies.onDeleteFile).not.toHaveBeenCalled();
+		expect(menuItems()).toHaveLength(0);
+	});
+
+	it('copies the url of the file whose row opened the menu on right click', () => {
+		const spies = render({ files: [file, stockFile], activeOperationId: operation.id });
+
+		rightClick(fileRow(stockFile.source_url));
+		click(item('Copy URL to clipboard'));
+
+		expect(spies.onCopyFileUrl).toHaveBeenCalledWith(stockFile.source_url);
+	});
+
+	it('copies the url under the Russian label', () => {
+		setLocale('ru');
+		const spies = render();
+
+		click(document.querySelector('[aria-label="Действия с файлом"]'));
+		click(item('Копировать URL в буфер обмена'));
+
+		expect(spies.onCopyFileUrl).toHaveBeenCalledWith(file.source_url);
+	});
+
 	it('opens the same menu on right click of any file row', () => {
 		const spies = render({ files: [file, stockFile], activeOperationId: operation.id });
 
 		rightClick(fileRow(stockFile.source_url));
-		expect(menuItems().map((menuItem) => menuItem.textContent?.trim())).toEqual(['Execute', 'Delete']);
+		expect(menuItems().map((menuItem) => menuItem.textContent?.trim())).toEqual(['Execute', 'Copy URL to clipboard', 'Delete']);
 
 		click(item('Delete'));
 		expect(spies.onDeleteFile).not.toHaveBeenCalled();
@@ -273,11 +308,11 @@ describe('WsdlExplorer file menu', () => {
 		expect(menuItems().map((menuItem) => menuItem.textContent?.trim())).toEqual(['Cancel', 'Delete']);
 
 		rightClick(fileRow(stockFile.source_url));
-		expect(menuItems().map((menuItem) => menuItem.textContent?.trim())).toEqual(['Execute', 'Delete']);
+		expect(menuItems().map((menuItem) => menuItem.textContent?.trim())).toEqual(['Execute', 'Copy URL to clipboard', 'Delete']);
 
 		clickOutside();
 		click(fileActions());
-		expect(menuItems().map((menuItem) => menuItem.textContent?.trim())).toEqual(['Execute', 'Delete']);
+		expect(menuItems().map((menuItem) => menuItem.textContent?.trim())).toEqual(['Execute', 'Copy URL to clipboard', 'Delete']);
 	});
 
 	it('closes the menu on Escape and on a click outside it', () => {
