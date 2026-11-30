@@ -1,15 +1,15 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import CodeMirrorEditor from '$lib/components/CodeMirrorEditor.svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import PropertyEditor from '$lib/components/PropertyEditor.svelte';
 	import WsdlExplorer from '$lib/features/wsdl/components/WsdlExplorer.svelte';
+	import WsdlOperationRequest from '$lib/features/wsdl/components/WsdlOperationRequest.svelte';
+	import WsdlOperationResponse from '$lib/features/wsdl/components/WsdlOperationResponse.svelte';
+	import WsdlOperationUrl from '$lib/features/wsdl/components/WsdlOperationUrl.svelte';
+	import type { RequestTab, ResponseTab } from './constants';
 	import { t } from '$lib/stores/i18n';
-	import { isDark } from '$lib/stores/theme';
 	import { notify, notifyError } from '$lib/stores/toast';
 	import { isTauriRuntime } from '$lib/services/db';
 	import { copyText, readClipboardText } from '$lib/utils/clipboard';
-	import { formatContent } from '$lib/utils/formatters';
 	import { pickSaveFile, sharedFileName } from '$lib/services/files';
 	import {
 		WSDL_EXPLORER_LAYOUT_KEY,
@@ -50,35 +50,11 @@
 		type WsdlOperationDetail,
 		type WsdlProject
 	} from '$lib/services/wsdl';
-import {
-		buildCurl,
-	} from '$lib/utils/curl/build';
-import {
-		detectLanguageFromHeaders,
-	} from '$lib/utils/http/content-type';
-import {
-		filenameFromDisposition,
-		getHeader,
-		isAttachmentDisposition,
-	} from '$lib/utils/http/headers';
-import {
-		byteLength,
-		buildRawResponse,
-		formatRestSize,
-		formatRestTime,
-	} from '$lib/utils/http/raw-dump';
-import {
-		type CurlShell,
-		type RestProperty,
-	} from '$lib/utils/http/types';
-import {
-		validateProperties,
-	} from '$lib/utils/validation/rules';
-	import {
-		blockedMessage,
-		propertyFieldHint,
-		validationMessage
-	} from '$lib/utils/validation';
+	import { buildCurl } from '$lib/utils/curl/build';
+	import { filenameFromDisposition, getHeader } from '$lib/utils/http/headers';
+	import { type CurlShell, type RestProperty } from '$lib/utils/http/types';
+	import { validateProperties } from '$lib/utils/validation/rules';
+	import { blockedMessage, propertyFieldHint } from '$lib/utils/validation';
 	import { describeVarError, soapHasTemplates } from '$lib/utils/vars';
 	import {
 		containsTemplate,
@@ -98,7 +74,6 @@ import {
 		describeErrorText,
 		describeWarningText,
 		editableForSave,
-		formatRawResponseDump,
 		lockedHeadersFor,
 		mergeLockedHeaders,
 		normalizeHeaderRows,
@@ -112,19 +87,6 @@ import {
 
 	// The tree, the fetch and the SOAP call all live in the Rust backend.
 	const desktop = isWsdlSupported();
-	const dark = $derived($isDark);
-
-	type RequestTab = 'xml' | 'headers' | 'raw';
-	type ResponseTab = 'xml' | 'headers' | 'raw';
-
-	const REQUEST_TABS: RequestTab[] = ['xml', 'headers', 'raw'];
-	const RESPONSE_TABS: ResponseTab[] = ['xml', 'headers', 'raw'];
-	// Both panels offer the same three views, so one label table covers them.
-	const TAB_LABELS: Record<RequestTab | ResponseTab, string> = {
-		xml: 'wsdl.tabXml',
-		headers: 'wsdl.tabHeaders',
-		raw: 'wsdl.tabRaw'
-	};
 
 	let projects = $state<WsdlProject[]>([]);
 	let files = $state<WsdlFileSummary[]>([]);
@@ -149,15 +111,12 @@ import {
 	// The file whose re-import is waiting for the answer about edited templates.
 	let refreshDialog = $state<{ file_id: string; edited: number } | null>(null);
 	let resetConfirmOpen = $state(false);
-	// The cURL export dropdown next to the copy button on the request `Raw` tab.
-	let curlMenu = $state<{ x: number; y: number } | null>(null);
 	// The export waiting for the dialog answer, so its buttons know what to copy.
 	let pendingExport: (SoapCurlDraft & { shell: CurlShell }) | null = null;
 	let endpointId = $state('');
 	let dirty = $state(false);
 	let saveResponse = $state(false);
 	let response = $state<RestResponse | null>(null);
-	let responseText = $state('');
 	let requestTab = $state<RequestTab>('xml');
 	let responseTab = $state<ResponseTab>('xml');
 	let downloading = $state(false);
@@ -198,36 +157,20 @@ import {
 	const headerRows = $derived(mergeLockedHeaders(lockedHeaders, userHeaders));
 	const headerIssues = $derived(validateProperties('header', userHeaders));
 
-	const savedResponseBody = $derived(detail?.state.response_body ?? '');
-	const savedResponseHeaders = $derived(detail?.state.response_headers ?? []);
+	// Until the operation the user just picked has loaded, the response panel must not
+	// keep showing the answer stored for the one they left.
+	let responseStale = $state(false);
+
+	const savedResponseBody = $derived(responseStale ? '' : (detail?.state.response_body ?? ''));
+	const savedResponseHeaders = $derived(responseStale ? [] : (detail?.state.response_headers ?? []));
+	const savedStatusLine = $derived(responseStale ? '' : (detail?.state.response_status_line ?? ''));
 	const responseHeaders = $derived(response?.headers ?? savedResponseHeaders);
-	const responseLanguage = $derived(
-		response?.language ?? detectLanguageFromHeaders(savedResponseHeaders, savedResponseBody)
-	);
-	const responseContentType = $derived(
-		response?.content_type ?? getHeader(responseHeaders, 'content-type')
-	);
-	const attachmentHeader = $derived(getHeader(responseHeaders, 'content-disposition'));
+	// The download name is the one the server offered; the response panel derives its own
+	// attachment, binary and language state from the same rows.
 	const attachmentName = $derived(
-		response?.filename ?? filenameFromDisposition(attachmentHeader)
+		response?.filename ??
+			filenameFromDisposition(getHeader(responseHeaders, 'content-disposition'))
 	);
-	const isAttachment = $derived(
-		Boolean(response?.is_attachment) || isAttachmentDisposition(attachmentHeader)
-	);
-	const isBinary = $derived(
-		Boolean(response?.is_binary) ||
-			(!responseLanguage && responseContentType.length > 0 && !isAttachment)
-	);
-	const hasResponseText = $derived(responseText.length > 0);
-	const canFormatResponse = $derived(
-		responseLanguage === 'json' || responseLanguage === 'xml'
-	);
-	const showSaveCheckbox = $derived(!isAttachment && !isBinary);
-	const responseStatus = $derived(response?.status ?? null);
-	const responseSize = $derived(
-		response ? response.size : savedResponseBody ? byteLength(savedResponseBody) : 0
-	);
-	const responseTime = $derived(response?.duration_ms ?? null);
 	/** Preview text with plain variables substituted and safe ones replaced by the mask. */
 	function renderTemplates(text: string): string {
 		return containsTemplate(text) ? substituteText(text, maskedValues(vars)) : text;
@@ -252,14 +195,6 @@ import {
 				: '')
 	);
 
-	/**
-	 * The payload of this dump is always the SOAP envelope, so the tab reads it as XML: the
-	 * markup inside is highlighted while the request line and the header block above it stay
-	 * plain text content, exactly like the response `Raw` tab does for a markup answer.
-	 * An empty dump has nothing to highlight.
-	 */
-	const rawRequestLanguage = $derived(rawRequestText.includes('<') ? 'xml' : 'text');
-
 	// `{{ name }}` is expanded by the backend when the call is built, so the preview of
 	// the exchange keeps showing the template itself. A header **name** is scanned too:
 	// the backend refuses a template there, and this flag is what labels the `Raw` tab.
@@ -271,34 +206,6 @@ import {
 	function isLockedRow(row: RestProperty): boolean {
 		return lockedNames.includes(row.name.trim().toLowerCase());
 	}
-
-	/** The payload the tabs read: the live answer, or the one stored for this operation. */
-	const responseBody = $derived(response ? response.body : savedResponseBody);
-	/** The first line of the exchange; a stored answer from an older database has none. */
-	const responseStatusLine = $derived(
-		response?.status_line ?? detail?.state.response_status_line ?? ''
-	);
-	// The whole exchange: the status line the server answered with, one header per line,
-	// the blank line that separates them, and the body exactly as it arrived.
-	const rawResponseDump = $derived(
-		buildRawResponse(responseStatusLine, responseHeaders, responseBody)
-	);
-
-	/**
-	 * A markup answer stays markup inside the dump, so the tab highlights it as XML and
-	 * offers `Format`; anything else is plain text with no format action.
-	 */
-	const rawResponseLanguage = $derived(responseLanguage === 'xml' ? 'xml' : 'text');
-	const canFormatRawResponse = $derived(responseLanguage === 'xml' && responseBody.length > 0);
-
-	// A mirror of the dump: `Format` rewrites only what this tab shows, so neither the
-	// stored bytes nor the `XML` tab's own mirror change. The XML tab shows the editable
-	// mirror instead, and this one keeps the framing the exchange really had.
-	let rawResponseText = $state('');
-
-	$effect(() => {
-		rawResponseText = rawResponseDump;
-	});
 
 	/** What Send and the download button put on the wire: the envelope plus all headers. */
 	const soapInput = $derived<RestExecutionInput | null>(
@@ -326,17 +233,10 @@ import {
 		dirty = true;
 	}
 
-	function formatRequest(): void {
-		try {
-			requestBody = formatContent('xml', requestBody, {
-				indent: 4,
-				doFormat: true,
-				doUnescape: false
-			});
-			dirty = true;
-		} catch {
-			notify($t('formatter.invalid'), 'error');
-		}
+	/** The body editor and the `Format` button of the request panel both write here. */
+	function onBodyChange(value: string): void {
+		requestBody = value;
+		dirty = true;
 	}
 
 	function resetToTemplate(): void {
@@ -350,61 +250,6 @@ import {
 	function confirmResetTemplate(): void {
 		resetConfirmOpen = true;
 	}
-	function transformResponse(kind: 'format' | 'unescape'): void {
-		if (responseLanguage !== 'json' && responseLanguage !== 'xml') return;
-		try {
-			responseText = formatContent(responseLanguage, responseText, {
-				indent: 4,
-				doFormat: kind === 'format',
-				doUnescape: kind === 'unescape'
-			});
-		} catch {
-			notify($t('formatter.invalid'), 'error');
-		}
-	}
-
-	async function copyResponse(): Promise<void> {
-		if (responseText) await copyText(responseText);
-	}
-
-	async function copyRawRequest(): Promise<void> {
-		if (rawRequestText) await copyText(rawRequestText);
-	}
-
-	function openCurlMenu(event: MouseEvent): void {
-		event.stopPropagation();
-		if (curlMenu) {
-			curlMenu = null;
-			return;
-		}
-		const target = event.currentTarget as HTMLElement;
-		const rect = target.getBoundingClientRect();
-		curlMenu = {
-			x: Math.max(8, Math.min(rect.left, window.innerWidth - 228)),
-			y: Math.min(rect.bottom + 4, window.innerHeight - 150)
-		};
-	}
-
-	function closeCurlMenu(): void {
-		curlMenu = null;
-	}
-
-	function runCurlMenuAction(action: () => void): void {
-		action();
-		curlMenu = null;
-	}
-
-	function onWindowClick(event: MouseEvent): void {
-		const target = event.target as HTMLElement | null;
-		if (target && !target.isConnected) return;
-		if (target?.closest('[role="menu"], [role="dialog"]')) return;
-		curlMenu = null;
-	}
-
-	function onWindowKeydown(event: KeyboardEvent): void {
-		if (event.key === 'Escape') curlMenu = null;
-	}
-
 	/** Same gate the download button uses: an endpoint must exist and the header
 	 *  table must be clean. A request that cannot be sent is not exported either. */
 	function soapExportBlocked(): string | null {
@@ -491,23 +336,6 @@ import {
 		}
 	}
 
-	async function copyRawResponse(): Promise<void> {
-		if (rawResponseText) await copyText(rawResponseText);
-	}
-
-	/**
-	 * `Format` on the `Raw` tab re-indents only the payload. The status line and the
-	 * header block above it stay exactly as they arrived, and the stored bytes are
-	 * not touched — this rewrites the tab's mirror alone.
-	 */
-	function formatRawResponse(): void {
-		try {
-			rawResponseText = formatRawResponseDump(responseStatusLine, responseHeaders, responseBody);
-		} catch {
-			notify($t('formatter.invalid'), 'error');
-		}
-	}
-
 	/** A binary answer is only savable as a file; a SOAP fault with a body is text. */
 	function isSavableResponse(result: RestResponse): boolean {
 		return !result.is_attachment && !result.is_binary && result.language !== null;
@@ -547,13 +375,13 @@ import {
 		try {
 			await clearWsdlResponse(target.id);
 			if (detail === target) {
+				// An answer of the current call stays on screen; only the stored one goes
+				// away, and the response panel falls back to the cleared row by itself.
 				target.state.response_body = '';
 				target.state.response_headers = [];
 				target.state.raw_request = '';
 				target.state.response_status_line = '';
 			}
-			// An answer of the current call stays on screen; only the stored one goes away.
-			if (!response) responseText = '';
 		} catch (error) {
 			notifyError(error, $t('common.error'));
 		}
@@ -642,6 +470,7 @@ import {
 
 	function applyDetail(loaded: WsdlOperationDetail): void {
 		detail = loaded;
+		responseStale = false;
 		activeOperationId = loaded.id;
 		requestBody = loaded.state.request_body;
 		endpointId = selectEndpoint(loaded.endpoints, loaded.state.endpoint_id)?.id ?? '';
@@ -655,9 +484,9 @@ import {
 		);
 		saveResponse = loaded.state.save_response;
 		dirty = false;
+		// The answer saved for this operation is shown again as it arrived: the response
+		// panel reads it straight from the state row while no live answer exists.
 		response = null;
-		// The answer saved for this operation is shown again as it arrived.
-		responseText = loaded.state.response_body;
 		responseTab = 'xml';
 		requestTab = 'xml';
 		// Its panes too: an operation left with a tall request panel reopens that way.
@@ -690,7 +519,7 @@ import {
 		dirty = false;
 		saveResponse = false;
 		response = null;
-		responseText = '';
+		responseStale = false;
 		requestTab = 'xml';
 		responseTab = 'xml';
 	}
@@ -700,7 +529,7 @@ import {
 		activeOperationId = operationId;
 		// The next detail carries its own saved answer; until it arrives the panel is empty.
 		response = null;
-		responseText = '';
+		responseStale = true;
 		responseTab = 'xml';
 		void openOperation(operationId);
 	}
@@ -971,7 +800,6 @@ import {
 			});
 			if (activeOperationId === operationId) {
 				response = result;
-				responseText = result.body;
 				responseTab = 'xml';
 			}
 			if (remember && isSavableResponse(result)) {
@@ -1025,7 +853,7 @@ import {
 		if (selected.id !== activeOperationId) {
 			activeOperationId = selected.id;
 			response = null;
-			responseText = '';
+			responseStale = true;
 		}
 		await openOperation(selected.id);
 		await runOperation(selected.id);
@@ -1094,8 +922,8 @@ import {
 		saveOperationLayout();
 	}
 
-	function onEndpointChange(event: Event): void {
-		endpointId = (event.currentTarget as HTMLSelectElement).value;
+	function onEndpointChange(id: string): void {
+		endpointId = id;
 		dirty = true;
 	}
 
@@ -1148,7 +976,7 @@ import {
 	});
 </script>
 
-<svelte:window onresize={onWindowResize} onclick={onWindowClick} onkeydown={onWindowKeydown} />
+<svelte:window onresize={onWindowResize} />
 
 {#if !desktop}
 	<div class="flex h-full min-h-0 items-center justify-center px-6">
@@ -1232,198 +1060,38 @@ import {
 					<p class="text-sm font-semibold text-[var(--text-muted)]">{$t('wsdl.selectOperation')}</p>
 				</div>
 			{:else}
-				<div class="flex h-12 shrink-0 items-center gap-2">
-					<div class="flex min-w-[96px] max-w-[220px] shrink flex-col justify-center">
-						<p class="truncate text-sm font-bold text-[var(--text)]">{detail.name}</p>
-						<p class="truncate text-[11px] font-semibold text-[var(--text-muted)]">
-							{detail.service_name} · SOAP {soapVersion === 'soap12' ? '1.2' : '1.1'}
-						</p>
-					</div>
-
-					<div class="relative min-w-0 flex-1">
-						<select
-							value={endpointId}
-							onchange={onEndpointChange}
-							disabled={detail.endpoints.length === 0}
-							class="h-10 w-full appearance-none rounded-lg border border-[var(--border-strong)] bg-[var(--panel-bg)] px-3 pr-9 text-xs font-semibold text-[var(--text)] outline-none transition-colors duration-150 hover:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent)] disabled:opacity-50"
-							aria-label={$t('wsdl.endpoint')}
-							title={endpoint?.url ?? $t('wsdl.noEndpoint')}
-						>
-							{#if detail.endpoints.length === 0}
-								<option value="">{$t('wsdl.noEndpoint')}</option>
-							{/if}
-							{#each detail.endpoints as item (item.id)}
-								<option value={item.id}>{item.url}</option>
-							{/each}
-						</select>
-						<Icon
-							name="chevronDown"
-							size={16}
-							class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
-						/>
-					</div>
-
-					<button
-						type="button"
-						onclick={executeSelected}
-						class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-text)] transition-all duration-150 hover:scale-105 active:scale-95"
-						title={running ? $t('wsdl.abort') : $t('wsdl.execute')}
-						aria-label={running ? $t('wsdl.abort') : $t('wsdl.execute')}
-						aria-busy={running}
-					>
-						<Icon name="globe" size={20} class={running ? 'animate-spin' : ''} />
-					</button>
-				</div>
+				<WsdlOperationUrl
+					name={detail.name}
+					serviceName={detail.service_name}
+					{soapVersion}
+					endpoints={detail.endpoints}
+					{endpointId}
+					{running}
+					onendpoint={onEndpointChange}
+					onexecute={executeSelected}
+				/>
 
 				<div
 					class="grid min-h-0 flex-1"
 					style="grid-template-columns: minmax(0, 1fr); grid-template-rows: {topHeight}px 10px minmax(180px, 1fr);"
 				>
-					<div
-						class="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--panel-bg)] shadow-[var(--shadow)]"
-					>
-						<div class="flex h-11 shrink-0 items-center gap-1 border-b border-[var(--border)] px-2">
-							<span class="mr-1 text-sm font-bold text-[var(--text)]">{$t('wsdl.request')}</span>
-							{#each REQUEST_TABS as tab (tab)}
-								<button
-									type="button"
-									onclick={() => (requestTab = tab)}
-									class="flex items-center gap-1 rounded-md px-3 py-1.5 text-sm font-bold transition-colors duration-150 {requestTab ===
-									tab
-										? 'bg-[var(--panel-bg-alt)] text-[var(--text)]'
-										: 'text-[var(--text-muted)] hover:text-[var(--text)]'}"
-								>
-									{$t(TAB_LABELS[tab])}
-									{#if tab === 'headers' && headerIssues.length}
-										<span
-											class="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--danger)]"
-											title={validationMessage(headerIssues[0], $t)}
-										></span>
-									{/if}
-								</button>
-							{/each}
-
-							<div class="ml-auto flex items-center gap-1">
-								{#if requestTab === 'xml'}
-									<button
-										type="button"
-										onclick={formatRequest}
-										class="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-all duration-150 hover:scale-110 hover:bg-white/5 hover:text-[var(--text)] active:scale-95"
-										title={$t('common.format')}
-										aria-label={$t('common.format')}
-									>
-										<Icon name="alignLeft" size={18} strokeWidth={1.9} />
-									</button>
-									<button
-										type="button"
-										onclick={confirmResetTemplate}
-										disabled={!detail.input_template}
-										class="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-all duration-150 hover:scale-110 hover:bg-white/5 hover:text-[var(--text)] active:scale-95 disabled:opacity-40"
-										title={$t('wsdl.resetTemplate')}
-										aria-label={$t('wsdl.resetTemplate')}
-									>
-										<Icon name="refresh" size={18} strokeWidth={1.9} />
-									</button>
-								{:else if requestTab === 'raw'}
-									<button
-										type="button"
-										onclick={copyRawRequest}
-										disabled={!rawRequestText}
-										class="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-all duration-150 hover:scale-110 hover:bg-white/5 hover:text-[var(--text)] active:scale-95 disabled:opacity-40"
-										title={$t('common.copy')}
-										aria-label={$t('common.copy')}
-									>
-										<Icon name="copy" size={18} strokeWidth={1.9} />
-									</button>
-									<button
-										type="button"
-										onclick={openCurlMenu}
-										class="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-all duration-150 hover:scale-110 hover:bg-white/5 hover:text-[var(--text)] active:scale-95"
-										title={$t('rest.curlMenu')}
-										aria-label={$t('rest.curlMenu')}
-									>
-										<Icon name="more" size={18} strokeWidth={3} />
-									</button>
-									{#if curlMenu}
-										<div
-											class="fixed z-50 w-40 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--panel-bg)] py-1 shadow-2xl"
-											style="left: {curlMenu.x}px; top: {curlMenu.y}px;"
-											role="menu"
-										>
-											<button
-												type="button"
-												onclick={() => runCurlMenuAction(() => void exportSoapCurl('posix'))}
-												class="block w-full px-3 py-2 text-left text-sm font-semibold text-[var(--text)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--accent-text)]"
-												role="menuitem"
-											>
-												{$t('rest.copyCurlPosix')}
-											</button>
-											<button
-												type="button"
-												onclick={() => runCurlMenuAction(() => void exportSoapCurl('windows'))}
-												class="block w-full px-3 py-2 text-left text-sm font-semibold text-[var(--text)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--accent-text)]"
-												role="menuitem"
-											>
-												{$t('rest.copyCurlWindows')}
-											</button>
-										</div>
-									{/if}
-								{/if}
-							</div>
-						</div>
-
-						<div class="min-h-0 flex-1 overflow-hidden">
-							{#if requestTab === 'xml'}
-								<CodeMirrorEditor
-									value={requestBody}
-									language="xml"
-									dark={dark}
-									placeholder={$t('rest.bodyPlaceholder')}
-									ariaLabel={$t('wsdl.request')}
-									onchange={(next) => {
-										requestBody = next;
-										dirty = true;
-									}}
-								/>
-							{:else if requestTab === 'headers'}
-								<div class="h-full p-2">
-									<PropertyEditor
-										rows={headerRows}
-										onchange={onHeadersChange}
-										fieldHint={headerHint}
-										locked={(row) => isLockedRow(row)}
-										lockedTitle={$t('wsdl.lockedHeader')}
-										nameLabel={$t('rest.headerName')}
-										valueLabel={$t('rest.headerValue')}
-										namePlaceholder={$t('rest.headerName')}
-										valuePlaceholder={$t('rest.headerValue')}
-										addLabel={$t('rest.addProperty')}
-										removeLabel={$t('rest.removeProperty')}
-									/>
-								</div>
-							{:else}
-								<!-- The tab body container is a block, not a flex column, so this branch
-									fills it with `h-full`: `flex-1` here would leave the editor unbounded
-									and the dump would have no vertical scrollbar. -->
-								<div class="flex h-full min-h-0 flex-col gap-1">
-									{#if hasVarTemplates}
-										<p class="shrink-0 px-2 text-xs leading-relaxed text-[var(--text-muted)]">
-											{$t('vars.rawHint')}
-										</p>
-									{/if}
-									<div class="min-h-0 flex-1">
-										<CodeMirrorEditor
-											value={rawRequestText}
-											language={rawRequestLanguage}
-											dark={dark}
-											readonly={true}
-											ariaLabel={$t('wsdl.tabRaw')}
-											/>
-									</div>
-								</div>
-							{/if}
-						</div>
-					</div>
+					<WsdlOperationRequest
+						tab={requestTab}
+						ontab={(next) => (requestTab = next)}
+						{headerIssues}
+						body={requestBody}
+						onbody={onBodyChange}
+						canReset={Boolean(detail.input_template)}
+						onresettemplate={confirmResetTemplate}
+						{headerRows}
+						onheaders={onHeadersChange}
+						fieldHint={headerHint}
+						isLocked={isLockedRow}
+						lockedTitle={$t('wsdl.lockedHeader')}
+						rawText={rawRequestText}
+						hasTemplates={hasVarTemplates}
+						oncurl={(shell) => void exportSoapCurl(shell)}
+					/>
 
 					<div
 						class="resizer-h shrink-0 {resizingHeight ? 'active' : ''}"
@@ -1433,226 +1101,18 @@ import {
 						onpointerdown={startHeightResize}
 					></div>
 
-					<div
-						class="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--panel-bg)] shadow-[var(--shadow)]"
-					>
-						<div class="flex h-11 shrink-0 items-center gap-1 border-b border-[var(--border)] px-2">
-							<span class="mr-1 text-sm font-bold text-[var(--text)]">{$t('wsdl.response')}</span>
-							{#each RESPONSE_TABS as tab (tab)}
-								<button
-									type="button"
-									onclick={() => (responseTab = tab)}
-									class="rounded-md px-3 py-1.5 text-sm font-bold transition-colors duration-150 {responseTab ===
-									tab
-										? 'bg-[var(--panel-bg-alt)] text-[var(--text)]'
-										: 'text-[var(--text-muted)] hover:text-[var(--text)]'}"
-								>
-									{$t(TAB_LABELS[tab])}
-								</button>
-							{/each}
-						</div>
-
-						{#if responseTab === 'xml'}
-							<div
-								class="flex min-h-11 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-[var(--border)] px-3 py-1.5"
-							>
-								<span class="text-xs font-semibold text-[var(--text-muted)]">
-									{$t('rest.status')}:
-									<span class="ml-1 text-sm font-bold text-[var(--text)]">
-										{responseStatus ?? '—'}
-									</span>
-								</span>
-								<span class="text-xs font-semibold text-[var(--text-muted)]">
-									{$t('rest.size')}:
-									<span class="ml-1 text-sm font-bold text-[var(--text)]">
-										{formatRestSize(responseSize)}
-									</span>
-								</span>
-								<span class="text-xs font-semibold text-[var(--text-muted)]">
-									{$t('rest.time')}:
-									<span class="ml-1 text-sm font-bold text-[var(--text)]">
-										{responseTime === null ? '—' : formatRestTime(responseTime)}
-									</span>
-								</span>
-
-								{#if showSaveCheckbox}
-									<label
-										class="flex cursor-pointer select-none items-center gap-1.5 text-xs font-semibold text-[var(--text)]"
-									>
-										<input
-											type="checkbox"
-											checked={saveResponse}
-											onchange={(event) =>
-												void toggleSaveResponse((event.currentTarget as HTMLInputElement).checked)}
-											class="h-4 w-4 accent-[var(--accent)]"
-										/>
-										{$t('rest.save')}
-									</label>
-								{/if}
-
-								<div class="ml-auto flex items-center gap-1">
-									{#if canFormatResponse}
-										<button
-											type="button"
-											onclick={() => transformResponse('format')}
-											disabled={!hasResponseText}
-											class="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-all duration-150 hover:scale-110 hover:bg-white/5 hover:text-[var(--text)] active:scale-95 disabled:opacity-40"
-											title={$t('common.format')}
-											aria-label={$t('common.format')}
-										>
-											<Icon name="alignLeft" size={18} strokeWidth={1.9} />
-										</button>
-										<button
-											type="button"
-											onclick={() => transformResponse('unescape')}
-											disabled={!hasResponseText}
-											class="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-all duration-150 hover:scale-110 hover:bg-white/5 hover:text-[var(--text)] active:scale-95 disabled:opacity-40"
-											title={$t('formatter.unescape')}
-											aria-label={$t('formatter.unescape')}
-										>
-											<Icon name="eraser" size={18} strokeWidth={1.9} />
-										</button>
-									{/if}
-									{#if isAttachment || isBinary}
-										<button
-											type="button"
-											onclick={downloadResponse}
-											disabled={downloading}
-											class="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-all duration-150 hover:scale-110 hover:bg-white/5 hover:text-[var(--text)] active:scale-95 disabled:opacity-40"
-											title={$t('rest.download')}
-											aria-label={$t('rest.download')}
-										>
-											<Icon name="download" size={18} strokeWidth={1.9} />
-										</button>
-									{/if}
-									<button
-										type="button"
-										onclick={copyResponse}
-										disabled={!hasResponseText}
-										class="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-all duration-150 hover:scale-110 hover:bg-white/5 hover:text-[var(--text)] active:scale-95 disabled:opacity-40"
-										title={$t('common.copy')}
-										aria-label={$t('common.copy')}
-									>
-										<Icon name="copy" size={18} strokeWidth={1.9} />
-									</button>
-								</div>
-							</div>
-
-							<div class="min-h-0 flex-1">
-								{#if isAttachment || isBinary}
-									<div class="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-										<div
-											class="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--secondary-bg)] text-[var(--secondary-text)]"
-										>
-											<Icon name="file" size={26} />
-										</div>
-										<p class="text-sm font-bold text-[var(--text)]">
-											{isAttachment ? $t('rest.attachment') : $t('rest.binary')}
-										</p>
-										<p class="max-w-sm text-xs text-[var(--text-muted)]">
-											{isAttachment ? $t('rest.attachmentHint') : $t('rest.binaryHint')}
-										</p>
-										{#if attachmentName}
-											<p class="max-w-full truncate text-xs font-semibold text-[var(--text)]">
-												{attachmentName}
-											</p>
-										{/if}
-										<button
-											type="button"
-											onclick={downloadResponse}
-											disabled={downloading}
-											class="inline-flex items-center gap-2 rounded-full bg-[var(--accent)] px-5 py-2.5 text-sm font-bold text-[var(--accent-text)] transition-all duration-150 hover:scale-105 hover:bg-[var(--accent-hover)] active:scale-95 disabled:opacity-50"
-										>
-											<Icon name="download" size={17} />
-											{$t('rest.download')}
-										</button>
-									</div>
-								{:else if !hasResponseText}
-									<div class="flex h-full items-center justify-center px-6 text-center">
-										<p class="text-sm font-semibold text-[var(--text-muted)]">
-											{$t('wsdl.noResponse')}
-										</p>
-									</div>
-								{:else}
-									<CodeMirrorEditor
-										value={responseText}
-										language={responseLanguage ?? 'text'}
-										dark={dark}
-										readonly={true}
-										ariaLabel={$t('wsdl.response')}
-									/>
-								{/if}
-							</div>
-						{:else if responseTab === 'headers'}
-							<div class="min-h-0 flex-1 overflow-y-auto">
-								{#if responseHeaders.length === 0}
-									<p class="px-4 py-6 text-center text-xs font-semibold text-[var(--text-muted)]">
-										{$t('rest.noResponseHeaders')}
-									</p>
-								{:else}
-									<table class="w-full table-fixed text-left text-sm">
-										<thead class="sticky top-0 bg-[var(--panel-bg)]">
-											<tr class="border-b border-[var(--border)]">
-												<th class="w-1/2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)]">
-													{$t('rest.headerName')}
-												</th>
-												<th class="w-1/2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)]">
-													{$t('rest.headerValue')}
-												</th>
-											</tr>
-										</thead>
-										<tbody>
-											{#each responseHeaders as header, index (index)}
-												<tr class="border-b border-[var(--border)]">
-													<td class="break-words px-3 py-2 align-top font-semibold text-[var(--text)]">
-														{header.name}
-													</td>
-													<td class="break-all px-3 py-2 align-top text-[var(--text)]">
-														{header.value}
-													</td>
-												</tr>
-											{/each}
-										</tbody>
-									</table>
-								{/if}
-							</div>
-						{:else}
-							<div class="flex min-h-0 flex-1 flex-col">
-								<div class="flex shrink-0 items-center gap-2 px-3 py-2">
-									{#if canFormatRawResponse}
-										<button
-											type="button"
-											onclick={formatRawResponse}
-											class="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-all duration-150 hover:scale-110 hover:bg-white/5 hover:text-[var(--text)] active:scale-95"
-											title={$t('common.format')}
-											aria-label={$t('common.format')}
-										>
-											<Icon name="alignLeft" size={18} strokeWidth={1.9} />
-										</button>
-									{/if}
-									<button
-										type="button"
-										onclick={copyRawResponse}
-										disabled={!rawResponseText}
-										class="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-all duration-150 hover:scale-110 hover:bg-white/5 hover:text-[var(--text)] active:scale-95 disabled:opacity-40"
-										title={$t('common.copy')}
-										aria-label={$t('common.copy')}
-									>
-										<Icon name="copy" size={18} strokeWidth={1.9} />
-									</button>
-								</div>
-								<div class="min-h-0 flex-1">
-									<CodeMirrorEditor
-										value={rawResponseText}
-										language={rawResponseLanguage}
-										dark={dark}
-										readonly={true}
-										ariaLabel={$t('wsdl.tabRaw')}
-									/>
-								</div>
-							</div>
-						{/if}
-					</div>
+					<WsdlOperationResponse
+						response={response}
+						savedBody={savedResponseBody}
+						savedHeaders={savedResponseHeaders}
+						savedStatusLine={savedStatusLine}
+						tab={responseTab}
+						ontab={(next) => (responseTab = next)}
+						{saveResponse}
+						ontogglesave={(checked) => void toggleSaveResponse(checked)}
+						{downloading}
+						ondownload={() => void downloadResponse()}
+					/>
 				</div>
 			{/if}
 		</div>
