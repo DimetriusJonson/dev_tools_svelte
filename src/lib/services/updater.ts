@@ -1,4 +1,5 @@
 import { invokeCommand, isTauriRuntime } from './db';
+import { normalizeUpdateNotes, type UpdateNotes } from '$lib/utils/update';
 
 /** The update resource the plugin keeps on the Rust side. */
 export type UpdateHandle = import('@tauri-apps/plugin-updater').Update;
@@ -9,6 +10,7 @@ export interface UpdateAnnouncement {
 	handle: UpdateHandle;
 	version: string;
 	notes: string | null;
+	notesI18n: UpdateNotes | null;
 	date: string | null;
 }
 
@@ -27,10 +29,14 @@ export async function checkForUpdate(): Promise<UpdateAnnouncement | null> {
 	const { check } = await import('@tauri-apps/plugin-updater');
 	const update = await check({ timeout: CHECK_TIMEOUT_MS });
 	if (!update) return null;
+	// `rawJson` is the whole manifest, including the fields the plugin itself does not know,
+	// which is the only supported way to read `notes_i18n` without forking the plugin.
+	const raw = (update.rawJson ?? {}) as { notes_i18n?: unknown };
 	return {
 		handle: update,
 		version: update.version,
 		notes: update.body ?? null,
+		notesI18n: normalizeUpdateNotes(raw.notes_i18n),
 		date: update.date ?? null
 	};
 }

@@ -6,6 +6,8 @@ import {
 	isDismissedVersion,
 	isUpdateBusy,
 	isWindowsUserAgent,
+	localizedUpdateNotes,
+	normalizeUpdateNotes,
 	updateFailureMessage
 } from './update';
 
@@ -141,12 +143,46 @@ describe('isWindowsUserAgent', () => {
 	});
 });
 
+describe('normalizeUpdateNotes', () => {
+	it('keeps only non-empty string entries', () => {
+		expect(normalizeUpdateNotes({ en: 'English', ru: '  ', de: 42 })).toEqual({ en: 'English' });
+	});
+
+	it('rejects arrays, strings and null', () => {
+		expect(normalizeUpdateNotes(null)).toBeNull();
+		expect(normalizeUpdateNotes('text')).toBeNull();
+		expect(normalizeUpdateNotes(['English'])).toBeNull();
+	});
+
+	it('answers null when no entry survives', () => {
+		expect(normalizeUpdateNotes({ en: ' ', ru: '' })).toBeNull();
+	});
+});
+
+describe('localizedUpdateNotes', () => {
+	const notes = { en: 'English notes', ru: 'Русские заметки' };
+
+	it('prefers the active locale', () => {
+		expect(localizedUpdateNotes(notes, 'fallback', 'ru')).toBe('Русские заметки');
+	});
+
+	it('falls back to English', () => {
+		expect(localizedUpdateNotes(notes, 'fallback', 'de')).toBe('English notes');
+	});
+
+	it('falls back to the manifest notes', () => {
+		expect(localizedUpdateNotes(null, 'fallback', 'ru')).toBe('fallback');
+		expect(localizedUpdateNotes({ ru: ' ' }, 'fallback', 'ru')).toBe('fallback');
+	});
+});
+
 describe('IDLE_UPDATE_STATE', () => {
 	it('is the reset target of every finished or failed run', () => {
 		expect(IDLE_UPDATE_STATE).toEqual({
 			phase: 'idle',
 			version: null,
 			notes: null,
+			notesI18n: null,
 			percent: 0,
 			message: null
 		});

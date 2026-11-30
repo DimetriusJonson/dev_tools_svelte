@@ -1,15 +1,18 @@
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
 	import { restartApplication } from '$lib/services/updater';
-	import { t } from '$lib/stores/i18n';
+	import { locale, t } from '$lib/stores/i18n';
 	import { clearUpdate, dismissUpdate, installUpdate, updateState } from '$lib/stores/update';
-	import { isWindowsUserAgent } from '$lib/utils/update';
+	import { isWindowsUserAgent, localizedUpdateNotes } from '$lib/utils/update';
 
 	const state = $derived($updateState);
 	const version = $derived(state.version ?? '');
 	const failed = $derived(state.phase === 'error');
 	const available = $derived(state.phase === 'available');
 	const installed = $derived(state.phase === 'ready');
+	// The manifest carries the release notes in both languages; the banner follows the
+	// interface language and falls back to `notes` when a localized text is missing.
+	const notes = $derived(localizedUpdateNotes(state.notesI18n, state.notes, $locale));
 	// Only Windows hands the install to an external installer that exits the app and relaunches it.
 	const windowsInstaller = $derived(
 		typeof navigator !== 'undefined' && isWindowsUserAgent(navigator.userAgent)
@@ -64,9 +67,9 @@
 				{label}
 			</span>
 
-			{#if available && state.notes}
+			{#if available && notes}
 				<span class="w-full pl-11 text-xs leading-relaxed text-[var(--text-muted)] line-clamp-3">
-					{state.notes}
+					{notes}
 				</span>
 			{/if}
 

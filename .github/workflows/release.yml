@@ -4,11 +4,14 @@ name: Release
 #
 #   git tag v0.3.0 && git push origin v0.3.0
 #
-# `CHANGELOG.md` must carry a `## [<version>]` section for that tag: preflight
-# checks it before anything is built, `build` passes it to tauri-action as
-# `releaseBody` (so it becomes `notes` in `latest.json`, the text the in-app
-# update banner shows) and `publish` copies it into the release description, so
-# the release page, the update banner and the changelog never drift apart.
+# `CHANGELOG.md` (Russian) and `CHANGELOG.en.md` (English) must both carry a
+# `## [<version>]` section for that tag: preflight checks them before anything is
+# built, `build` passes the bilingual text to tauri-action as `releaseBody` (so it
+# becomes the release description and, before the `manifest` job rewrites it, the
+# `notes` of `latest.json`), `manifest` patches `latest.json` with `notes` (English)
+# plus `notes_i18n.en` / `notes_i18n.ru`, and `publish` copies the bilingual body
+# into the release description. The release page therefore carries both languages
+# and the in-app update banner shows the one matching the UI language.
 #
 # A push to `main` runs only `preflight` (checks, no bundles, no release), and
 # `workflow_dispatch` builds the bundles and uploads them as workflow artifacts
@@ -53,12 +56,16 @@ jobs:
   preflight:
     name: Checks
     runs-on: ubuntu-22.04
-    # `body` is the `## [<version>]` section of CHANGELOG.md. `build` hands it to
-    # tauri-action as `releaseBody`, which is what the action writes into
-    # `notes` of latest.json — the text the in-app update banner shows. One
-    # source for the release page, the changelog and the banner.
+    # `body` is the bilingual release description — the English section followed by the
+    # Russian one. `build` hands it to tauri-action as `releaseBody`, and `publish`
+    # patches it onto the release. `notes_en` / `notes_ru` are the two halves on their
+    # own: `manifest` writes them into `latest.json` as `notes` and `notes_i18n`, so
+    # the update banner can pick the interface language. One source for the release
+    # page, the changelogs and the banner.
     outputs:
       body: ${{ steps.notes.outputs.body }}
+      notes_en: ${{ steps.notes.outputs.notes_en }}
+      notes_ru: ${{ steps.notes.outputs.notes_ru }}
     steps:
       - uses: actions/checkout@v4
 
@@ -124,39 +131,84 @@ jobs:
             exit 1
           fi
 
+      - name: Both changelogs list the same versions
+        # The two files are two translations of one list. A version heading missing on
+        # one side would make the release carry half a description, and the check runs
+        # on a push to `main` too, so the drift is caught long before a tag.
+        run: |
+          set -euo pipefail
+          if ! diff -u \
+            <(grep -E '^## \[' CHANGELOG.md) \
+            <(grep -E '^## \[' CHANGELOG.en.md); then
+            echo "::error::CHANGELOG.md and CHANGELOG.en.md must list the same version headings in the same order"
+            exit 1
+          fi
+
       - name: Changelog has the release section
-        # The release description is the `## [<version>]` section of CHANGELOG.md.
+        # The release description is the `## [<version>]` section of both changelogs.
         # Checking it here fails the run before four platform builds, instead of
         # leaving a published release without notes.
         if: startsWith(github.ref, 'refs/tags/')
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
-          if ! grep -qE "^## \[${version//./\\.}\]" CHANGELOG.md; then
-            echo "::error::CHANGELOG.md has no '## [$version]' section, so the release would have no description"
-            exit 1
-          fi
+          for file in CHANGELOG.md CHANGELOG.en.md; do
+            if ! grep -qE "^## \[${version//./\\.}\]" "$file"; then
+              echo "::error::$file has no '## [$version]' section, so the release would have no description"
+              exit 1
+            fi
+          done
 
       - name: Release notes for latest.json
-        # `releaseBody` used to be a static install-instructions text, which is
-        # what installed clients showed in the update banner. The banner now
-        # shows the changelog section of this version instead, so the notes are
-        # extracted here once and passed to every build as a job output.
+        # The release body is bilingual: the English section first, then the Russian
+        # one. `latest.json > notes` will be overwritten with the English half in the
+        # `manifest` job, which also adds `notes_i18n`, so `notes` stays the unambiguous
+        # fallback for clients that do not know `notes_i18n` yet. Nothing is hardcoded.
         # The section is absent on a `workflow_dispatch` run of an unreleased
-        # version; the output is then empty and no release is created anyway.
+        # version; the outputs are then empty and no release is created anyway.
         id: notes
+        if: startsWith(github.ref, 'refs/tags/')
         run: |
           set -euo pipefail
           version="$(jq -r '.version' src-tauri/tauri.conf.json)"
-          awk -v heading="## [$version]" '
-            index($0, heading) == 1 { inside = 1; next }
-            inside && /^## / { exit }
-            inside { print }
-          ' CHANGELOG.md > notes.md
+          extract() {
+            awk -v heading="## [$version]" '
+              index($0, heading) == 1 { inside = 1; next }
+              inside && /^## / { exit }
+              inside { print }
+            ' "$1"
+          }
+          extract CHANGELOG.en.md > notes.en.md
+          extract CHANGELOG.md > notes.ru.md
+          for file in notes.en.md notes.ru.md; do
+            if [ ! -s "$file" ]; then
+              echo "::error::$file is empty for '## [$version]'"
+              exit 1
+            fi
+          done
+          {
+            echo '## English'
+            echo
+            cat notes.en.md
+            echo
+            echo '## Русский'
+            echo
+            cat notes.ru.md
+          } > notes.md
           {
             echo 'body<<__RELEASE_NOTES_EOF__'
             cat notes.md
             echo '__RELEASE_NOTES_EOF__'
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo 'notes_en<<__NOTES_EN_EOF__'
+            cat notes.en.md
+            echo '__NOTES_EN_EOF__'
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo 'notes_ru<<__NOTES_RU_EOF__'
+            cat notes.ru.md
+            echo '__NOTES_RU_EOF__'
           } >> "$GITHUB_OUTPUT"
 
       - name: Updater signing key is present
@@ -245,9 +297,11 @@ jobs:
           # uploaded to a release and the bundles stay workflow artifacts.
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && 'v__VERSION__' || '' }}
           releaseName: ${{ startsWith(github.ref, 'refs/tags/') && 'WebDev Useful Tools v__VERSION__' || '' }}
-          # `latest.json > notes` (what the update banner shows) and the release
-          # body are the `## [<version>]` section of CHANGELOG.md, produced by
-          # the `preflight` job. Nothing is hardcoded here.
+          # The release body is the bilingual changelog section produced by the
+          # `preflight` job — English first, then Russian. tauri-action also writes it
+          # into `latest.json > notes`, and the `manifest` job rewrites that field with
+          # the English half alone and adds `notes_i18n`, so `notes` stays a single
+          # unambiguous fallback. Nothing is hardcoded here.
           releaseBody: ${{ needs.preflight.outputs.body }}
           releaseDraft: true
           prerelease: false
@@ -260,7 +314,7 @@ jobs:
 
   manifest:
     name: Updater manifest
-    needs: build
+    needs: [preflight, build]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-22.04
     # `publish` needs the release id: a draft is not resolvable by tag name.
@@ -304,6 +358,45 @@ jobs:
             "repos/$GITHUB_REPOSITORY/releases/assets/${{ steps.release.outputs.asset }}" > latest.json
           cat latest.json
 
+      - name: Add bilingual notes to latest.json
+        # tauri-action wrote the bilingual release body into `notes`. Here the field
+        # becomes the English half alone — the fallback for clients that do not know
+        # `notes_i18n` — and both languages are added as `notes_i18n`. The plugin
+        # ignores unknown manifest fields, so the extra key cannot break a check.
+        env:
+          NOTES_EN: ${{ needs.preflight.outputs.notes_en }}
+          NOTES_RU: ${{ needs.preflight.outputs.notes_ru }}
+        run: |
+          set -euo pipefail
+          if [ -z "$NOTES_EN" ] || [ -z "$NOTES_RU" ]; then
+            echo "::error::preflight produced no English or Russian release notes"
+            exit 1
+          fi
+          jq --arg en "$NOTES_EN" --arg ru "$NOTES_RU" \
+            '.notes = $en | .notes_i18n = {en: $en, ru: $ru}' \
+            latest.json > latest.patched.json
+          mv latest.patched.json latest.json
+          jq -e '.notes | length > 0' latest.json > /dev/null
+          jq -e '.notes_i18n.en | length > 0' latest.json > /dev/null
+          jq -e '.notes_i18n.ru | length > 0' latest.json > /dev/null
+          jq -e '.notes == .notes_i18n.en' latest.json > /dev/null
+          echo "latest.json notes: en $(jq -r '.notes_i18n.en | length' latest.json) bytes, ru $(jq -r '.notes_i18n.ru | length' latest.json) bytes"
+
+      - name: Replace latest.json with the bilingual manifest
+        # The release is still a draft, so no client ever reads the manifest tauri-action
+        # uploaded. `gh release upload` cannot be used here: a draft is not resolvable by
+        # tag, so the old asset is deleted by its id and the patched file is posted as a
+        # new asset of the same release.
+        run: |
+          set -euo pipefail
+          gh api --method DELETE \
+            "repos/$GITHUB_REPOSITORY/releases/assets/${{ steps.release.outputs.asset }}"
+          gh api --method POST \
+            -H 'Content-Type: application/json' \
+            "repos/$GITHUB_REPOSITORY/releases/${{ steps.release.outputs.id }}/assets?name=latest.json" \
+            --input latest.json \
+            --jq '{name: .name, size: .size, state: .state}'
+
       - name: Every platform is signed and reachable
         run: |
           set -euo pipefail
@@ -314,9 +407,9 @@ jobs:
             exit 1
           fi
           jq -e '.pub_date | length > 0' latest.json > /dev/null
-          # `notes` is the changelog section carried into the update banner. An
-          # empty one means the preflight extraction produced nothing and the
-          # banner would show no description at all.
+          # `notes` is the fallback the update banner shows when a release carries no
+          # localized notes. The patch step already asserted it, so this is insurance
+          # against a manifest that lost the field on the way to the release.
           notes_bytes="$(jq -r '.notes | length' latest.json)"
           if [ "$notes_bytes" -lt 1 ]; then
             echo "::error::latest.json has no notes; the update banner would show an empty description"
@@ -349,7 +442,7 @@ jobs:
 
   publish:
     name: Publish release
-    needs: manifest
+    needs: [manifest, preflight]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-22.04
     env:
@@ -379,23 +472,18 @@ jobs:
           fi
           echo "publishing release $RELEASE_ID for $GITHUB_REF_NAME"
 
-      - uses: actions/checkout@v4
-
-      - name: Release notes from CHANGELOG.md
-        # The `## [<version>]` section is the release description. It is applied
-        # to the draft here, not through `releaseBody`, so the notes and the
-        # changelog in the repository stay one text; `releaseBody` keeps only the
-        # install instructions that `latest.json` shows in the update banner.
+      - name: Release notes from the changelogs
+        # The bilingual body is the release description. It is applied to the draft
+        # here, not through `releaseBody`, so the notes and the changelogs in the
+        # repository stay one text; `manifest` has already rewritten `latest.json`
+        # with the English `notes` plus `notes_i18n`.
+        env:
+          RELEASE_BODY: ${{ needs.preflight.outputs.body }}
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
-          awk -v heading="## [$version]" '
-            index($0, heading) == 1 { inside = 1; next }
-            inside && /^## / { exit }
-            inside { print }
-          ' CHANGELOG.md > notes.md
+          printf '%s' "$RELEASE_BODY" > notes.md
           if [ ! -s notes.md ]; then
-            echo "::error::CHANGELOG.md has no body for the '## [$version]' section"
+            echo "::error::preflight produced no bilingual release body"
             exit 1
           fi
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
@@ -424,4 +512,9 @@ jobs:
           url="https://github.com/$GITHUB_REPOSITORY/releases/latest/download/latest.json"
           curl -fsSL "$url" -o latest.json
           jq -e --arg version "${GITHUB_REF_NAME#v}" '.version == $version' latest.json > /dev/null
+          # Proves the published endpoint serves the patched manifest, not the one
+          # tauri-action uploaded during the builds.
+          jq -e '.notes_i18n.en | length > 0' latest.json > /dev/null
+          jq -e '.notes_i18n.ru | length > 0' latest.json > /dev/null
+          jq -e '.notes == .notes_i18n.en' latest.json > /dev/null
           echo "$url answers version $(jq -r '.version' latest.json)"

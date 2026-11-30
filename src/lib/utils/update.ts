@@ -8,12 +8,17 @@ export type UpdatePhase =
 	| 'ready'
 	| 'error';
 
+/** `notes_i18n` from the updater manifest, keyed by locale. */
+export type UpdateNotes = Record<string, string>;
+
 export interface UpdateState {
 	phase: UpdatePhase;
 	/** Version announced by the update endpoint, `null` while nothing is known. */
 	version: string | null;
-	/** Release notes from the endpoint, shown when the release publishes them. */
+	/** Manifest `notes`, used as the fallback for every locale. */
 	notes: string | null;
+	/** Localized release notes from `latest.json > notes_i18n`, when the release provides them. */
+	notesI18n: UpdateNotes | null;
 	/** Download progress in percent; 0 until the endpoint reports a content length. */
 	percent: number;
 	/** Localized failure text for the banner, `null` while nothing failed. */
@@ -24,9 +29,39 @@ export const IDLE_UPDATE_STATE: UpdateState = {
 	phase: 'idle',
 	version: null,
 	notes: null,
+	notesI18n: null,
 	percent: 0,
 	message: null
 };
+
+/**
+ * Sanitizes the extra `notes_i18n` object of the update manifest. The JSON comes from the network,
+ * so only non-empty string values are kept; anything else is ignored instead of rendered.
+ */
+export function normalizeUpdateNotes(value: unknown): UpdateNotes | null {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+	const entries = Object.entries(value as Record<string, unknown>).filter(
+		(entry): entry is [string, string] =>
+			typeof entry[1] === 'string' && entry[1].trim().length > 0
+	);
+	return entries.length > 0 ? Object.fromEntries(entries) : null;
+}
+
+/**
+ * Picks the notes for the active locale, then English, then the manifest's own `notes` field.
+ * A release built before `notes_i18n` existed therefore keeps showing its `notes`.
+ */
+export function localizedUpdateNotes(
+	notes: UpdateNotes | null,
+	fallback: string | null,
+	locale: string
+): string | null {
+	const exact = notes?.[locale];
+	if (typeof exact === 'string' && exact.trim()) return exact;
+	const english = notes?.en;
+	if (typeof english === 'string' && english.trim()) return english;
+	return fallback;
+}
 
 /** Phases that already own a running download or installer, so a new check must not start. */
 export function isUpdateBusy(phase: UpdatePhase): boolean {

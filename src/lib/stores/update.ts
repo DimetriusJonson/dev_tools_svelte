@@ -92,7 +92,14 @@ export async function checkForUpdates({ manual }: { manual: boolean }): Promise<
 			updateState.set(IDLE_UPDATE_STATE);
 			return;
 		}
-		patch({ phase: 'available', version: update.version, notes: update.notes, percent: 0, message: null });
+		patch({
+			phase: 'available',
+			version: update.version,
+			notes: update.notes,
+			notesI18n: update.notesI18n,
+			percent: 0,
+			message: null
+		});
 	} catch (error) {
 		await handleFailure(error, manual);
 	}
