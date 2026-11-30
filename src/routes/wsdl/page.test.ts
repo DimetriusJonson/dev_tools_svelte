@@ -319,6 +319,22 @@ function commandCalls(name: string): Array<Record<string, unknown>> {
 	return calls.filter(([command]) => command === name).map(([, args]) => args);
 }
 
+/** Style classes CodeMirror's style module generates, as opposed to its own `cm-*` markup. */
+function highlightClasses(line: Element | null): string[] {
+	if (!line) return [];
+	return [...line.querySelectorAll('span[class]')]
+		.map((span) => span.getAttribute('class') ?? '')
+		.filter((cls) => !cls.startsWith('cm-'));
+}
+
+function lineWith(text: string): Element | null {
+	return (
+		[...document.querySelectorAll('.cm-line')].find((line) =>
+			line.textContent?.includes(text)
+		) ?? null
+	);
+}
+
 describe('wsdl page cURL export', () => {
 	it('renders the cURL buttons on the desktop Raw tab', async () => {
 		const detail = operationDetail('<echo>hi</echo>', []);
@@ -348,6 +364,31 @@ describe('wsdl page cURL export', () => {
 		expect(branch?.classList.contains('h-full')).toBe(true);
 		expect(branch?.classList.contains('flex-col')).toBe(true);
 		expect(branch?.classList.contains('flex-1')).toBe(false);
+	});
+
+	it('highlights the envelope markup on the request Raw tab', async () => {
+		const detail = operationDetail('<echo>hi</echo>', []);
+		desktopBuild([], detail);
+		// jsdom lays out nothing, so CodeMirror would render only the first line of the dump
+		// and the envelope line would never reach the DOM. A viewport with a plausible line
+		// height makes the whole exchange measurable.
+		const originalElementRect = HTMLElement.prototype.getBoundingClientRect;
+		HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+			return this.classList.contains('cm-line')
+				? new DOMRect(0, 0, 1200, 18)
+				: new DOMRect(0, 0, 1200, 900);
+		};
+		try {
+			await openPage(detail);
+
+			const envelope = lineWith('<soap:Envelope');
+			expect(envelope, 'the dump shows the envelope').toBeTruthy();
+			expect(highlightClasses(envelope).length).toBeGreaterThan(0);
+			// The framing above the payload is text, not markup, so it keeps no highlight.
+			expect(highlightClasses(lineWith('POST /soap HTTP/1.1'))).toEqual([]);
+		} finally {
+			HTMLElement.prototype.getBoundingClientRect = originalElementRect;
+		}
 	});
 
 	it('renders no cURL buttons in the browser build', async () => {

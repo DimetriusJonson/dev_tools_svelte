@@ -252,6 +252,14 @@ import {
 				: '')
 	);
 
+	/**
+	 * The payload of this dump is always the SOAP envelope, so the tab reads it as XML: the
+	 * markup inside is highlighted while the request line and the header block above it stay
+	 * plain text content, exactly like the response `Raw` tab does for a markup answer.
+	 * An empty dump has nothing to highlight.
+	 */
+	const rawRequestLanguage = $derived(rawRequestText.includes('<') ? 'xml' : 'text');
+
 	// `{{ name }}` is expanded by the backend when the call is built, so the preview of
 	// the exchange keeps showing the template itself. A header **name** is scanned too:
 	// the backend refuses a template there, and this flag is what labels the `Raw` tab.
@@ -1406,7 +1414,7 @@ import {
 									<div class="min-h-0 flex-1">
 										<CodeMirrorEditor
 											value={rawRequestText}
-											language="text"
+											language={rawRequestLanguage}
 											dark={dark}
 											readonly={true}
 											ariaLabel={$t('wsdl.tabRaw')}

@@ -18,6 +18,10 @@ in-app update banner shows in the interface language.
 - **Release notes** are bilingual: the release body carries English and Russian, and
   `latest.json` carries `notes` (English) plus `notes_i18n.en` / `notes_i18n.ru`; the update banner
   follows the UI language and falls back to `notes` when a localized text is missing.
+- **The WSDL client's request `Raw` tab** reads its dump as XML: the payload of the exchange is
+  always the SOAP envelope, so the envelope's tags and attributes are highlighted while the request
+  line and the header block above it stay plain text. An empty dump stays plain text, and the tab
+  still has no `Format` button.
 
 ## [0.3.0] — 2026-11-29
 
