@@ -21,6 +21,7 @@
 		onSelectOperation,
 		onExecuteFile,
 		onCopyFileUrl,
+		onRefreshFile,
 		onDeleteFile
 	}: {
 		projects?: WsdlProject[];
@@ -40,6 +41,7 @@
 		onSelectOperation: (id: string) => void;
 		onExecuteFile: (fileId: string) => void;
 		onCopyFileUrl: (url: string) => void;
+		onRefreshFile: (fileId: string) => void;
 		onDeleteFile: (fileId: string) => void;
 	} = $props();
 
@@ -631,6 +633,14 @@
 				role="menuitem"
 			>
 				{$t('wsdl.copyFileUrl')}
+			</button>
+			<button
+				type="button"
+				onclick={(event) => withFileMenu(event, onRefreshFile)}
+				class="block w-full px-3 py-2 text-left text-sm font-semibold text-[var(--text)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--accent-text)]"
+				role="menuitem"
+			>
+				{$t('wsdl.refreshFile')}
 			</button>
 			<button
 				type="button"

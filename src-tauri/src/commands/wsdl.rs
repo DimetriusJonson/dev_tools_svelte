@@ -49,8 +49,24 @@ pub(crate) async fn cmd_import_wsdl(
     cancel: tauri::State<'_, WsdlFetchState>,
     project_id: String,
     url: String,
+    reset_templates: Option<bool>,
 ) -> Result<WsdlImportResult, String> {
-    store::import_file(db, cancel, project_id, url).await
+    store::import_file(
+        db,
+        cancel,
+        project_id,
+        url,
+        reset_templates.unwrap_or(false),
+    )
+    .await
+}
+
+#[tauri::command(rename = "count_wsdl_edited_templates", rename_all = "snake_case")]
+pub(crate) fn cmd_count_wsdl_edited_templates(
+    db: tauri::State<'_, AppDb>,
+    id: String,
+) -> Result<i64, String> {
+    store::count_edited_templates(db, id)
 }
 
 #[tauri::command(rename = "delete_wsdl_file", rename_all = "snake_case")]

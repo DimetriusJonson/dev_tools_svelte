@@ -153,7 +153,9 @@ function failBackend(text: string): never {
 function desktopBuild(
 	rows: VarRow[],
 	detail: WsdlOperationDetail,
-	layouts: Record<string, { width: number | null; height: number | null }> = {}
+	layouts: Record<string, { width: number | null; height: number | null }> = {},
+	/** How many request bodies of the file `count_wsdl_edited_templates` reports. */
+	editedTemplates = 0
 ): void {
 	calls = [];
 	written = [];
@@ -165,6 +167,14 @@ function desktopBuild(
 			if (command === 'load_wsdl_selection') return { project_id: '', operation_id: 'svc::Op' };
 			if (command === 'get_wsdl_operation') return detail;
 			if (command === 'list_global_vars') return rows;
+			if (command === 'count_wsdl_edited_templates') return editedTemplates;
+			if (command === 'import_wsdl') {
+				return {
+					summary: wsdlFile(detail.state.headers, detail.state.request_body),
+					reimported: true,
+					warnings: []
+				};
+			}
 			if (command === 'get_layout') return layouts[String(args.key)] ?? null;
 			if (command === 'save_layout') {
 				layouts[String(args.key)] = {
@@ -213,85 +223,103 @@ async function until(fn: () => void): Promise<void> {
 	}
 }
 
+const originalClientRects = Range.prototype.getClientRects;
+const originalRect = Range.prototype.getBoundingClientRect;
+
+beforeAll(() => {
+	// jsdom lays out no text, so CodeMirror's measure pass would throw on a Range.
+	Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+	Range.prototype.getBoundingClientRect = () => new DOMRect();
+});
+
+afterAll(() => {
+	Range.prototype.getClientRects = originalClientRects;
+	Range.prototype.getBoundingClientRect = originalRect;
+});
+
+beforeEach(() => {
+	setLocale('en');
+	toasts.set([]);
+	written = [];
+	delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
+	window.localStorage.clear();
+	// The pane clamps read the viewport, so the dragged sizes are the same in every run.
+	Object.defineProperty(window, 'innerWidth', { value: 1600, configurable: true });
+	Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true });
+	(window as unknown as Record<string, unknown>).matchMedia = () => ({
+		matches: false,
+		addEventListener: () => {},
+		removeEventListener: () => {}
+	});
+	// `copyText` prefers the async clipboard whenever the context is secure.
+	Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true });
+	Object.defineProperty(navigator, 'clipboard', {
+		value: { writeText: async (text: string) => written.push(text) },
+		configurable: true
+	});
+	vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200 })));
+});
+
+afterEach(() => {
+	try {
+		component?.unmount();
+	} catch {
+		/* the page may already be gone */
+	}
+	component = undefined;
+	document.body.innerHTML = '';
+	delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
+	window.localStorage.clear();
+	vi.unstubAllGlobals();
+});
+
+async function openPage(detail: WsdlOperationDetail): Promise<void> {
+	component = mount(WsdlPage, { target: document.body });
+	flushSync();
+	await until(() => {
+		if (!document.body.textContent?.includes('CloseSession')) throw new Error('not loaded');
+	});
+	flushSync();
+	// The export buttons live on the request `Raw` tab.
+	byText(say('wsdl.tabRaw'))[0]?.click();
+	flushSync();
+}
+
+/** Opens the `…` menu of the file that owns the selected operation. */
+function openFileMenu(): void {
+	const button = document.querySelector<HTMLButtonElement>(`button[aria-label="${say('wsdl.fileMenu')}"]`);
+	expect(button, 'the file actions button is rendered').toBeTruthy();
+	(button as HTMLButtonElement).click();
+	flushSync();
+}
+
+function menuItem(label: string): HTMLButtonElement | undefined {
+	return [...document.querySelectorAll<HTMLButtonElement>('[role="menu"] [role="menuitem"]')].find(
+		(node) => node.textContent?.trim() === label
+	);
+}
+
+/** Drags a resizer and releases the pointer — the moment the page persists the size. */
+function dragSeparator(label: string, dx: number, dy = 0): void {
+	const handle = [...document.querySelectorAll('[role="separator"]')].find(
+		(node) => node.getAttribute('aria-label') === label
+	);
+	if (!handle) throw new Error(`no resizer labelled "${label}"`);
+	handle.dispatchEvent(new MouseEvent('pointerdown', { clientX: 500, clientY: 500, bubbles: true }));
+	window.dispatchEvent(new MouseEvent('pointermove', { clientX: 500 + dx, clientY: 500 + dy }));
+	window.dispatchEvent(new MouseEvent('pointerup'));
+	flushSync();
+}
+
+function layoutCalls(): Array<Record<string, unknown>> {
+	return calls.filter(([command]) => command === 'save_layout').map(([, args]) => args);
+}
+
+function commandCalls(name: string): Array<Record<string, unknown>> {
+	return calls.filter(([command]) => command === name).map(([, args]) => args);
+}
+
 describe('wsdl page cURL export', () => {
-	const originalClientRects = Range.prototype.getClientRects;
-	const originalRect = Range.prototype.getBoundingClientRect;
-
-	beforeAll(() => {
-		// jsdom lays out no text, so CodeMirror's measure pass would throw on a Range.
-		Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
-		Range.prototype.getBoundingClientRect = () => new DOMRect();
-	});
-
-	afterAll(() => {
-		Range.prototype.getClientRects = originalClientRects;
-		Range.prototype.getBoundingClientRect = originalRect;
-	});
-
-	beforeEach(() => {
-		setLocale('en');
-		toasts.set([]);
-		written = [];
-		delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
-		window.localStorage.clear();
-		// The pane clamps read the viewport, so the dragged sizes are the same in every run.
-		Object.defineProperty(window, 'innerWidth', { value: 1600, configurable: true });
-		Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true });
-		(window as unknown as Record<string, unknown>).matchMedia = () => ({
-			matches: false,
-			addEventListener: () => {},
-			removeEventListener: () => {}
-		});
-		// `copyText` prefers the async clipboard whenever the context is secure.
-		Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true });
-		Object.defineProperty(navigator, 'clipboard', {
-			value: { writeText: async (text: string) => written.push(text) },
-			configurable: true
-		});
-		vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200 })));
-	});
-
-	afterEach(() => {
-		try {
-			component?.unmount();
-		} catch {
-			/* the page may already be gone */
-		}
-		component = undefined;
-		document.body.innerHTML = '';
-		delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
-		window.localStorage.clear();
-		vi.unstubAllGlobals();
-	});
-
-	async function openPage(detail: WsdlOperationDetail): Promise<void> {
-		component = mount(WsdlPage, { target: document.body });
-		flushSync();
-		await until(() => {
-			if (!document.body.textContent?.includes('CloseSession')) throw new Error('not loaded');
-		});
-		flushSync();
-		// The export buttons live on the request `Raw` tab.
-		byText(say('wsdl.tabRaw'))[0]?.click();
-		flushSync();
-	}
-
-	/** Drags a resizer and releases the pointer — the moment the page persists the size. */
-	function dragSeparator(label: string, dx: number, dy = 0): void {
-		const handle = [...document.querySelectorAll('[role="separator"]')].find(
-			(node) => node.getAttribute('aria-label') === label
-		);
-		if (!handle) throw new Error(`no resizer labelled "${label}"`);
-		handle.dispatchEvent(new MouseEvent('pointerdown', { clientX: 500, clientY: 500, bubbles: true }));
-		window.dispatchEvent(new MouseEvent('pointermove', { clientX: 500 + dx, clientY: 500 + dy }));
-		window.dispatchEvent(new MouseEvent('pointerup'));
-		flushSync();
-	}
-
-	function layoutCalls(): Array<Record<string, unknown>> {
-		return calls.filter(([command]) => command === 'save_layout').map(([, args]) => args);
-	}
-
 	it('renders the cURL buttons on the desktop Raw tab', async () => {
 		const detail = operationDetail('<echo>hi</echo>', []);
 		desktopBuild([PLAIN_VAR], detail);
@@ -489,5 +517,126 @@ describe('wsdl page cURL export', () => {
 			});
 			expect(saved).toContainEqual({ key: 'wsdl-explorer', width: 320, height: null });
 		});
+	});
+});
+
+describe('wsdl page file refresh', () => {
+	it('asks about changed templates and changes nothing on «Отмена»', async () => {
+		const detail = operationDetail('<edited/>', []);
+		desktopBuild([], detail, {}, 2);
+		await openPage(detail);
+
+		openFileMenu();
+		menuItem(say('wsdl.refreshFile'))?.click();
+		flushSync();
+
+		await until(() => {
+			expect(document.body.textContent).toContain(say('wsdl.refreshOverwrite'));
+		});
+		expect(document.querySelector('[role="dialog"]')).toBeTruthy();
+
+		byText(say('common.cancel'))[0]?.click();
+		flushSync();
+
+		await until(() => {
+			expect(document.querySelector('[role="dialog"]')).toBeNull();
+		});
+		expect(commandCalls('import_wsdl')).toHaveLength(0);
+		expect(commandCalls('save_wsdl_operation_state')).toHaveLength(0);
+		expect(messages()).toHaveLength(0);
+	});
+
+	it('re-imports with the bodies rewritten when the answer is «Да»', async () => {
+		const detail = operationDetail('<edited/>', []);
+		desktopBuild([], detail, {}, 1);
+		await openPage(detail);
+
+		openFileMenu();
+		menuItem(say('wsdl.refreshFile'))?.click();
+		await until(() => {
+			expect(document.body.textContent).toContain(say('wsdl.refreshOverwrite'));
+		});
+
+		byText(say('wsdl.resetConfirmYes'))[0]?.click();
+		await until(() => {
+			expect(commandCalls('import_wsdl')).toHaveLength(1);
+		});
+		expect(commandCalls('import_wsdl')[0]).toEqual({
+			project_id: 'p-1',
+			url: 'http://127.0.0.1:9000/echo?wsdl',
+			reset_templates: true
+		});
+		await until(() => {
+			expect(messages()).toContain(say('wsdl.reimported', { name: 'echo.wsdl' }));
+		});
+		// The open operation survives the re-import, so its panel is re-read.
+		expect(commandCalls('get_wsdl_operation')).toContainEqual({ operation_id: 'svc::Op' });
+	});
+
+	it('re-imports and keeps the bodies when the answer is «Нет»', async () => {
+		const detail = operationDetail('<edited/>', []);
+		desktopBuild([], detail, {}, 3);
+		await openPage(detail);
+
+		openFileMenu();
+		menuItem(say('wsdl.refreshFile'))?.click();
+		await until(() => {
+			expect(document.body.textContent).toContain(say('wsdl.refreshOverwrite'));
+		});
+
+		byText(say('wsdl.resetConfirmNo'))[0]?.click();
+		await until(() => {
+			expect(commandCalls('import_wsdl')).toHaveLength(1);
+		});
+		expect(commandCalls('import_wsdl')[0]).toEqual({
+			project_id: 'p-1',
+			url: 'http://127.0.0.1:9000/echo?wsdl',
+			reset_templates: false
+		});
+	});
+
+	it('refreshes without a question when no template was changed', async () => {
+		const detail = operationDetail('<echo>hi</echo>', []);
+		desktopBuild([], detail, {}, 0);
+		await openPage(detail);
+
+		openFileMenu();
+		menuItem(say('wsdl.refreshFile'))?.click();
+
+		await until(() => {
+			expect(commandCalls('import_wsdl')).toHaveLength(1);
+		});
+		expect(commandCalls('count_wsdl_edited_templates')).toEqual([{ id: 'file-1' }]);
+		expect(document.body.textContent).not.toContain(say('wsdl.refreshOverwrite'));
+	});
+
+	it('names the item and the question in Russian', async () => {
+		setLocale('ru');
+		const detail = operationDetail('<edited/>', []);
+		desktopBuild([], detail, {}, 1);
+		await openPage(detail);
+
+		openFileMenu();
+		menuItem('Обновить')?.click();
+
+		await until(() => {
+			expect(document.body.textContent).toContain('Перезаписать измененные шаблоны?');
+			expect(byText('Да')).toHaveLength(1);
+			expect(byText('Нет')).toHaveLength(1);
+			expect(byText('Отменить')).toHaveLength(1);
+		});
+	});
+
+	it('refuses the refresh in the browser build without any backend call', async () => {
+		browserBuild();
+		component = mount(WsdlPage, { target: document.body });
+		flushSync();
+		await until(() => {
+			if (!document.body.textContent?.includes(say('wsdl.desktopOnly'))) throw new Error('stub not rendered');
+		});
+
+		expect(document.querySelector(`button[aria-label="${say('wsdl.fileMenu')}"]`)).toBeNull();
+		expect(commandCalls('count_wsdl_edited_templates')).toHaveLength(0);
+		expect(commandCalls('import_wsdl')).toHaveLength(0);
 	});
 });

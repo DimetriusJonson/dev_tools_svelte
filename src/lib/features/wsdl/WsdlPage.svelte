@@ -27,6 +27,7 @@
 	import {
 		cancelWsdlFetch,
 		clearWsdlResponse,
+		countWsdlEditedTemplates,
 		createWsdlProject,
 		deleteWsdlFile,
 		deleteWsdlProject,
@@ -145,6 +146,8 @@ import {
 	// A safe value is read only while the cURL dialog is open — the Raw preview keeps
 	// the mask. The same rule the REST page keeps for its export.
 	let secureDialog = $state(false);
+	// The file whose re-import is waiting for the answer about edited templates.
+	let refreshDialog = $state<{ file_id: string; edited: number } | null>(null);
 	let resetConfirmOpen = $state(false);
 	// The cURL export dropdown next to the copy button on the request `Raw` tab.
 	let curlMenu = $state<{ x: number; y: number } | null>(null);
@@ -823,6 +826,74 @@ import {
 	}
 
 	/**
+	 * Re-fetches the address a file was imported from. The count of bodies the user wrote
+	 * is read before anything is fetched, so answering «Отмена» leaves the network and the
+	 * database untouched; «Да» lets the re-import rewrite them, «Нет» keeps them.
+	 */
+	async function refreshFile(fileId: string): Promise<void> {
+		if (importing) return;
+		const file = files.find((item) => item.id === fileId);
+		if (!file) return;
+		try {
+			const edited = await countWsdlEditedTemplates(fileId);
+			if (edited > 0) {
+				refreshDialog = { file_id: fileId, edited };
+				return;
+			}
+		} catch (error) {
+			notifyError(error, $t('common.error'));
+			return;
+		}
+		await runRefresh(fileId, false);
+	}
+
+	async function runRefresh(fileId: string, resetTemplates: boolean): Promise<void> {
+		refreshDialog = null;
+		if (importing) return;
+		const file = files.find((item) => item.id === fileId);
+		if (!file) return;
+
+		// Text typed a moment ago has to reach the store first: «Нет» means "keep what I
+		// wrote", and an unwritten buffer would be lost by the re-read below.
+		if (detail && dirty) {
+			try {
+				await flushState(detail);
+			} catch (error) {
+				notifyError(error, $t('common.error'));
+				return;
+			}
+		}
+
+		importing = true;
+		try {
+			const result = await importWsdl(file.project_id, file.source_url, resetTemplates);
+			files = await listWsdlFiles();
+			notify(
+				$t(result.reimported ? 'wsdl.reimported' : 'wsdl.imported', {
+					name: result.summary.name
+				}),
+				'success'
+			);
+			// The ids are name-derived, so the open operation usually survives and only its
+			// template or body may have moved. One that the re-import dropped is replaced.
+			const opened = detail?.id ?? '';
+			if (fileOperations(result.summary).some((operation) => operation.id === opened)) {
+				await openOperation(opened);
+			} else {
+				resyncSelection();
+			}
+		} catch (error) {
+			const described = describeErrorText(String(error));
+			const message = described.detail
+				? $t(described.key, { detail: described.detail })
+				: $t(described.key);
+			notify(message, 'error');
+		} finally {
+			importing = false;
+		}
+	}
+
+	/**
 	 * Sends the envelope for one operation. The HTTP call is the REST backend's, so the
 	 * cancellation path is `cancel_rest_request` too, and a SOAP fault arrives as a
 	 * response rather than an error.
@@ -1099,6 +1170,7 @@ import {
 				onSelectOperation={selectOperation}
 				onExecuteFile={(fileId) => void executeFile(fileId)}
 				onCopyFileUrl={(url) => void copyFileUrl(url)}
+				onRefreshFile={(fileId) => void refreshFile(fileId)}
 				onDeleteFile={(fileId) => void deleteFile(fileId)}
 			/>
 		</div>
@@ -1623,6 +1695,58 @@ import {
 	</div>
 {/if}
 {/if}
+{#if refreshDialog}
+	{@const refresh = refreshDialog}
+	<div
+		class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+		role="dialog"
+		aria-modal="true"
+		aria-labelledby="wsdl-refresh-overwrite-heading"
+	>
+		<div
+			class="w-[420px] max-w-full rounded-xl border border-[var(--border-strong)] bg-[var(--panel-bg)] p-4 shadow-2xl"
+		>
+			<div class="flex items-start gap-3">
+				<Icon
+					name="warning"
+					size={20}
+					strokeWidth={1.9}
+					class="mt-0.5 shrink-0 text-[var(--danger-text)]"
+				/>
+				<p
+					id="wsdl-refresh-overwrite-heading"
+					class="text-sm leading-relaxed text-[var(--text)]"
+				>
+					{$t('wsdl.refreshOverwrite')}
+				</p>
+			</div>
+			<div class="mt-4 flex flex-wrap items-center gap-2">
+				<button
+					type="button"
+					onclick={() => void runRefresh(refresh.file_id, true)}
+					class="rounded-full bg-[var(--accent)] px-4 py-1.5 text-xs font-bold text-[var(--accent-text)] transition-all duration-150 hover:scale-105 hover:bg-[var(--accent-hover)] active:scale-95"
+				>
+					{$t('wsdl.resetConfirmYes')}
+				</button>
+				<button
+					type="button"
+					onclick={() => void runRefresh(refresh.file_id, false)}
+					class="rounded-full px-4 py-1.5 text-xs font-bold text-[var(--text-muted)] transition-all duration-150 hover:scale-105 hover:bg-[var(--panel-bg-alt)] active:scale-95"
+				>
+					{$t('wsdl.resetConfirmNo')}
+				</button>
+				<button
+					type="button"
+					onclick={() => (refreshDialog = null)}
+					class="rounded-full px-4 py-1.5 text-xs font-bold text-[var(--text-muted)] transition-all duration-150 hover:scale-105 hover:bg-[var(--panel-bg-alt)] active:scale-95"
+				>
+					{$t('common.cancel')}
+				</button>
+			</div>
+		</div>
+	</div>
+{/if}
+
 {#if resetConfirmOpen}
 	<div
 		class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"

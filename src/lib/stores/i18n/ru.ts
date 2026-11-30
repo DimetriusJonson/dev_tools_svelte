@@ -250,6 +250,8 @@ export const ru: Dictionary = {
 	'wsdl.fileMenu': 'Действия с файлом',
 	'wsdl.executeFile': 'Выполнить',
 	'wsdl.copyFileUrl': 'Копировать URL в буфер обмена',
+	'wsdl.refreshFile': 'Обновить',
+	'wsdl.refreshOverwrite': 'Перезаписать измененные шаблоны?',
 	'wsdl.deleteFile': 'Удалить',
 	'wsdl.deleteConfirm': 'Удалить «{name}» со службами, операциями и ответами?',
 	'wsdl.fileDeleted': 'Файл WSDL удалён',

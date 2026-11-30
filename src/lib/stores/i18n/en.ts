@@ -247,6 +247,8 @@ export const en: Dictionary = {
 	'wsdl.fileMenu': 'File actions',
 	'wsdl.executeFile': 'Execute',
 	'wsdl.copyFileUrl': 'Copy URL to clipboard',
+	'wsdl.refreshFile': 'Refresh',
+	'wsdl.refreshOverwrite': 'Overwrite the changed templates?',
 	'wsdl.deleteFile': 'Delete',
 	'wsdl.deleteConfirm': 'Delete “{name}” with its services, operations and responses?',
 	'wsdl.fileDeleted': 'WSDL file deleted',

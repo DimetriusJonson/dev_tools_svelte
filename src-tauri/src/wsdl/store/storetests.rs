@@ -81,8 +81,30 @@ fn persist(
     location: &str,
     source: &str,
 ) -> WsdlImportResult {
+    persist_with_reset(conn, project_id, location, source, false)
+}
+
+fn persist_with_reset(
+    conn: &mut Connection,
+    project_id: &str,
+    location: &str,
+    source: &str,
+    reset_templates: bool,
+) -> WsdlImportResult {
     let parsed = parse_wsdl(source).expect("parse");
-    persist_file(conn, project_id, &address(location), source, &parsed).expect("persist")
+    persist_file(
+        conn,
+        project_id,
+        &address(location),
+        source,
+        &parsed,
+        reset_templates,
+    )
+    .expect("persist")
+}
+
+fn edited(conn: &Connection, file_id: &str) -> i64 {
+    edited_templates_count(conn, file_id).expect("count")
 }
 
 fn count(conn: &Connection, table: &str) -> i64 {
@@ -370,6 +392,7 @@ fn writes_nothing_when_the_document_cannot_be_stored() {
         &address("http://example.com/twice?wsdl"),
         &source,
         &parsed,
+        false,
     )
     .expect_err("collision");
     assert!(
@@ -514,4 +537,107 @@ fn response_and_request_do_not_overwrite_each_other() {
     assert_eq!(kept.request_body, "<second/>");
     assert_eq!(kept.response_body, "");
     assert!(!kept.save_response);
+}
+
+#[test]
+fn counts_only_the_bodies_the_user_wrote() {
+    let conn = memory_db();
+    let mut conn = conn;
+    let file = persist(&mut conn, "", "http://example.com/people?wsdl", SAMPLE);
+    let operation_id = file.summary.services[0].operations[0].id.clone();
+
+    // Nothing was opened, so nothing can have been edited.
+    assert_eq!(edited(&conn, &file.summary.id), 0);
+
+    // Opening writes the generated template, which is not an edit.
+    let detail = select_operation_detail(&conn, &operation_id).expect("detail");
+    assert_eq!(detail.state.request_body, detail.input_template);
+    assert_eq!(edited(&conn, &file.summary.id), 0);
+
+    persist_state(
+        &conn,
+        &WsdlOperationInput {
+            operation_id: operation_id.clone(),
+            endpoint_id: detail.state.endpoint_id.clone(),
+            request_body: "<edited/>".to_string(),
+            headers: Vec::new(),
+            save_response: false,
+        },
+    )
+    .expect("state");
+    assert_eq!(edited(&conn, &file.summary.id), 1);
+
+    // An emptied body is not text worth keeping either.
+    persist_state(
+        &conn,
+        &WsdlOperationInput {
+            operation_id: operation_id.clone(),
+            endpoint_id: detail.state.endpoint_id.clone(),
+            request_body: "  ".to_string(),
+            headers: Vec::new(),
+            save_response: false,
+        },
+    )
+    .expect("state again");
+    assert_eq!(edited(&conn, &file.summary.id), 0);
+}
+
+#[test]
+fn a_refresh_rewrites_the_bodies_only_when_the_user_agreed() {
+    let conn = memory_db();
+    let mut conn = conn;
+    let file = persist(&mut conn, "", "http://example.com/people?wsdl", SAMPLE);
+    let operation_id = file.summary.services[0].operations[0].id.clone();
+    let detail = select_operation_detail(&conn, &operation_id).expect("detail");
+    let endpoint_id = detail.endpoints[0].id.clone();
+
+    persist_state(
+        &conn,
+        &WsdlOperationInput {
+            operation_id: operation_id.clone(),
+            endpoint_id: endpoint_id.clone(),
+            request_body: "<edited/>".to_string(),
+            headers: vec![row("Accept", "text/xml")],
+            save_response: true,
+        },
+    )
+    .expect("state");
+    assert_eq!(edited(&conn, &file.summary.id), 1);
+
+    // «Нет»: the tree is rewritten, the typed body and the chosen endpoint stay.
+    persist_with_reset(
+        &mut conn,
+        "",
+        "http://example.com/people?wsdl",
+        SAMPLE,
+        false,
+    );
+    let kept = select_operation_detail(&conn, &operation_id).expect("kept detail");
+    assert_eq!(kept.state.request_body, "<edited/>");
+    assert_eq!(kept.state.endpoint_id, endpoint_id);
+    assert!(kept.state.save_response);
+    assert_eq!(edited(&conn, &file.summary.id), 1);
+
+    // «Да»: every body of the file becomes the freshly generated template again.
+    persist_with_reset(
+        &mut conn,
+        "",
+        "http://example.com/people?wsdl",
+        SAMPLE,
+        true,
+    );
+    let reset = select_operation_detail(&conn, &operation_id).expect("reset detail");
+    assert_eq!(reset.state.request_body, reset.input_template);
+    assert_eq!(edited(&conn, &file.summary.id), 0);
+    // Only the body is rewritten: the endpoint and the user header survive.
+    assert_eq!(reset.state.endpoint_id, endpoint_id);
+    assert_eq!(
+        reset.state.headers,
+        vec![
+            row("Content-Type", "text/xml; charset=utf-8"),
+            row("SOAPAction", "\"urn:GetPerson\""),
+            row("Accept", "text/xml")
+        ]
+    );
+    assert_eq!(count(&conn, "wsdl_operation_state"), 1);
 }

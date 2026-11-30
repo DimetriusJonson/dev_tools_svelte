@@ -175,13 +175,29 @@ export async function listWsdlFiles(): Promise<WsdlFileSummary[]> {
 	return files.map(mapFile);
 }
 
-export async function importWsdl(projectId: string, url: string): Promise<WsdlImportResult> {
+/**
+ * Fetches a WSDL and stores it. `resetTemplates` rewrites the request bodies of the
+ * file's operations from the freshly generated templates — the caller asks the user
+ * before it ever passes `true`.
+ */
+export async function importWsdl(
+	projectId: string,
+	url: string,
+	resetTemplates = false
+): Promise<WsdlImportResult> {
 	if (!isWsdlSupported()) throw new Error(DESKTOP_ONLY);
 	const result = await invokeCommand<WsdlImportResult>('import_wsdl', {
 		project_id: projectId,
-		url
+		url,
+		reset_templates: resetTemplates
 	});
 	return { ...result, summary: mapFile(result.summary) };
+}
+
+/** How many request bodies of a file were written by the user, not left as the template. */
+export async function countWsdlEditedTemplates(fileId: string): Promise<number> {
+	if (!isWsdlSupported()) throw new Error(DESKTOP_ONLY);
+	return invokeCommand<number>('count_wsdl_edited_templates', { id: fileId });
 }
 
 export async function deleteWsdlFile(id: string): Promise<void> {

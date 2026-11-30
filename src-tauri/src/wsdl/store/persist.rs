@@ -413,12 +413,17 @@ pub(crate) fn write_file_row(
 /// Writes the service/operation/endpoint tree with the deterministic ids derived
 /// from the names, reusing an endpoint id whenever the same operation still
 /// points at the same address with the same SOAP version.
+///
+/// `reset_templates` rewrites the saved request body of every operation of this file
+/// from the freshly generated template. Without it the body is left untouched, which
+/// is what keeps text the user typed across a re-import.
 pub(crate) fn write_tree(
     conn: &Connection,
     file_id: &str,
     parsed: &ParsedFile,
     kept: &HashMap<(String, String, String), String>,
     index: &XsdIndex,
+    reset_templates: bool,
 ) -> Result<Vec<String>, String> {
     let mut warnings: Vec<String> = Vec::new();
 
@@ -481,6 +486,17 @@ pub(crate) fn write_tree(
                 .map_err(|error| error.to_string())?;
                 order += 1;
             }
+
+            // A state row exists only once the operation has been opened, so an
+            // operation nobody has seen has no body to rewrite. The answer is all or
+            // nothing: the dialog asks about the whole file, not per operation.
+            if reset_templates {
+                conn.execute(
+                    "UPDATE wsdl_operation_state SET request_body = ?1, updated_at = CURRENT_TIMESTAMP WHERE operation_id = ?2",
+                    params![template, operation_id],
+                )
+                .map_err(|error| error.to_string())?;
+            }
         }
     }
 
@@ -490,12 +506,16 @@ pub(crate) fn write_tree(
 /// Stores a parsed document in one transaction. A file whose URL was imported
 /// into the same project before keeps its id, so the operation ids derived from
 /// it — and the request state stored under them — survive a re-import.
+///
+/// `reset_templates` decides whether the re-import rewrites the request bodies the
+/// user may have edited; the frontend asks before it ever sends `true`.
 pub(crate) fn persist_file(
     conn: &mut Connection,
     project_id: &str,
     endpoint: &reqwest::Url,
     source: &str,
     parsed: &ParsedFile,
+    reset_templates: bool,
 ) -> Result<WsdlImportResult, String> {
     let transaction = conn.transaction().map_err(|error| error.to_string())?;
 
@@ -510,7 +530,14 @@ pub(crate) fn persist_file(
     remove_tree(&transaction, &file_id)?;
 
     let index = XsdIndex::build(&parsed.dom);
-    let extra = write_tree(&transaction, &file_id, parsed, &kept, &index)?;
+    let extra = write_tree(
+        &transaction,
+        &file_id,
+        parsed,
+        &kept,
+        &index,
+        reset_templates,
+    )?;
 
     let mut warnings = parsed.warnings.clone();
     for text in extra {

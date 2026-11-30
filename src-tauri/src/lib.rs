@@ -166,6 +166,7 @@ pub fn run() {
             commands::wsdl::cmd_delete_wsdl_project,
             commands::wsdl::cmd_list_wsdl_files,
             commands::wsdl::cmd_import_wsdl,
+            commands::wsdl::cmd_count_wsdl_edited_templates,
             commands::wsdl::cmd_delete_wsdl_file,
             commands::wsdl::cmd_get_wsdl_operation,
             commands::wsdl::cmd_save_wsdl_operation_state,

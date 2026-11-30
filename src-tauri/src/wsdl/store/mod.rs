@@ -164,11 +164,16 @@ pub(crate) fn list_files(db: tauri::State<'_, AppDb>) -> Result<Vec<WsdlFileSumm
 /// The network work happens before the connection is locked, so a slow server
 /// does not block every other command. Nothing is written when the fetch or the
 /// parse fails: a broken document leaves the previously imported file intact.
+///
+/// `reset_templates` rewrites the request bodies of the file's operations from the
+/// freshly generated templates. The frontend only sends `true` after the user has
+/// agreed to lose their edits.
 pub(crate) async fn import_file(
     db: tauri::State<'_, AppDb>,
     cancel: tauri::State<'_, WsdlFetchState>,
     project_id: String,
     url: String,
+    reset_templates: bool,
 ) -> Result<WsdlImportResult, String> {
     let waiter = cancel.begin();
     let queued = cancel.take_pending();
@@ -193,7 +198,25 @@ pub(crate) async fn import_file(
     let parsed = parse_wsdl(&source)?;
 
     let mut connection = db.conn.lock().map_err(lock_error)?;
-    persist_file(&mut connection, &project_id, &endpoint, &source, &parsed)
+    persist_file(
+        &mut connection,
+        &project_id,
+        &endpoint,
+        &source,
+        &parsed,
+        reset_templates,
+    )
+}
+
+/// How many request bodies of a file were written by the user rather than left as the
+/// generated template. The refresh reads this before it fetches anything, so a dialog
+/// the user cancels never touches the database or the network.
+pub(crate) fn count_edited_templates(
+    db: tauri::State<'_, AppDb>,
+    id: String,
+) -> Result<i64, String> {
+    let connection = db.conn.lock().map_err(lock_error)?;
+    edited_templates_count(&connection, &id)
 }
 
 pub(crate) fn delete_file(db: tauri::State<'_, AppDb>, id: String) -> Result<(), String> {

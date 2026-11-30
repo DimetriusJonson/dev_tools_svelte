@@ -262,6 +262,22 @@ pub(crate) fn persist_state(conn: &Connection, input: &WsdlOperationInput) -> Re
     write_state(conn, &input.operation_id, &state)
 }
 
+/// Counts the operations of a file whose saved request body is text the user wrote
+/// themselves: a body that differs from the template the last import generated and is
+/// not blank. A state row exists only after the operation was opened, so an operation
+/// nobody has seen can never count as edited. The refresh asks with this number before
+/// it re-fetches, so answering «Отмена» leaves the database untouched.
+pub(crate) fn edited_templates_count(conn: &Connection, file_id: &str) -> Result<i64, String> {
+    conn.query_row(
+        "SELECT COUNT(*) FROM wsdl_operations o JOIN wsdl_services s ON s.id = o.service_id \
+         JOIN wsdl_operation_state st ON st.operation_id = o.id WHERE s.file_id = ?1 \
+         AND trim(st.request_body) <> '' AND st.request_body <> o.input_template",
+        params![file_id],
+        |row| row.get::<_, i64>(0),
+    )
+    .map_err(|error| error.to_string())
+}
+
 /// Keeps the answer of a finished call so the operation shows it again later.
 pub(crate) fn store_response(
     conn: &Connection,
