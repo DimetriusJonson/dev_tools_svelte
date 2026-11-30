@@ -234,6 +234,7 @@ export const en: Dictionary = {
 	'wsdl.cancelImport': 'Cancel import',
 	'wsdl.imported': 'WSDL imported: {name}',
 	'wsdl.reimported': 'WSDL updated: saved bodies and responses were kept',
+	'wsdl.reimportedReset': 'WSDL updated: saved bodies and responses were overwritten',
 	'wsdl.clipboardUnavailable': 'Could not read the clipboard',
 	'wsdl.clipboardEmpty': 'The clipboard is empty',
 	'wsdl.warnings': 'Import warnings',

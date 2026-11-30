@@ -237,6 +237,7 @@ export const ru: Dictionary = {
 	'wsdl.cancelImport': 'Отменить импорт',
 	'wsdl.imported': 'WSDL импортирован: {name}',
 	'wsdl.reimported': 'WSDL обновлён: сохранённые тела и ответы остались',
+	'wsdl.reimportedReset': 'WSDL обновлён: сохранённые тела и ответы перезаписались',
 	'wsdl.clipboardUnavailable': 'Не удалось прочитать буфер обмена',
 	'wsdl.clipboardEmpty': 'Буфер обмена пуст',
 	'wsdl.warnings': 'Предупреждения импорта',

@@ -567,7 +567,7 @@ describe('wsdl page file refresh', () => {
 			reset_templates: true
 		});
 		await until(() => {
-			expect(messages()).toContain(say('wsdl.reimported', { name: 'echo.wsdl' }));
+			expect(messages()).toContain(say('wsdl.reimportedReset', { name: 'echo.wsdl' }));
 		});
 		// The open operation survives the re-import, so its panel is re-read.
 		expect(commandCalls('get_wsdl_operation')).toContainEqual({ operation_id: 'svc::Op' });
@@ -593,6 +593,10 @@ describe('wsdl page file refresh', () => {
 			url: 'http://127.0.0.1:9000/echo?wsdl',
 			reset_templates: false
 		});
+		await until(() => {
+			expect(messages()).toContain(say('wsdl.reimported', { name: 'echo.wsdl' }));
+		});
+		expect(messages()).not.toContain(say('wsdl.reimportedReset', { name: 'echo.wsdl' }));
 	});
 
 	it('refreshes without a question when no template was changed', async () => {
@@ -624,6 +628,11 @@ describe('wsdl page file refresh', () => {
 			expect(byText('Да')).toHaveLength(1);
 			expect(byText('Нет')).toHaveLength(1);
 			expect(byText('Отменить')).toHaveLength(1);
+		});
+
+		byText('Да')[0]?.click();
+		await until(() => {
+			expect(messages()).toContain('WSDL обновлён: сохранённые тела и ответы перезаписались');
 		});
 	});
 

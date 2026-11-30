@@ -869,9 +869,14 @@ import {
 			const result = await importWsdl(file.project_id, file.source_url, resetTemplates);
 			files = await listWsdlFiles();
 			notify(
-				$t(result.reimported ? 'wsdl.reimported' : 'wsdl.imported', {
-					name: result.summary.name
-				}),
+				$t(
+					resetTemplates
+						? 'wsdl.reimportedReset'
+						: result.reimported
+							? 'wsdl.reimported'
+							: 'wsdl.imported',
+					{ name: result.summary.name }
+				),
 				'success'
 			);
 			// The ids are name-derived, so the open operation usually survives and only its
