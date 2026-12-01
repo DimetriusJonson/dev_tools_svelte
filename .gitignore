@@ -6,3 +6,5 @@ src-tauri/target
 src-tauri/gen
 static/.vite
 opencode.*
+.agents/
+skills-lock.json
