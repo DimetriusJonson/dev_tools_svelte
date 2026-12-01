@@ -1,10 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
+	import SecureExportDialog from '$lib/components/SecureExportDialog.svelte';
 	import WsdlExplorer from '$lib/features/wsdl/components/WsdlExplorer.svelte';
 	import WsdlOperationRequest from '$lib/features/wsdl/components/WsdlOperationRequest.svelte';
 	import WsdlOperationResponse from '$lib/features/wsdl/components/WsdlOperationResponse.svelte';
 	import WsdlOperationUrl from '$lib/features/wsdl/components/WsdlOperationUrl.svelte';
+	import WsdlRefreshOverwriteDialog from '$lib/features/wsdl/components/WsdlRefreshOverwriteDialog.svelte';
+	import WsdlResetTemplateDialog from '$lib/features/wsdl/components/WsdlResetTemplateDialog.svelte';
 	import type { RequestTab, ResponseTab } from './constants';
 	import { t } from '$lib/stores/i18n';
 	import { notify, notifyError } from '$lib/stores/toast';
@@ -1117,151 +1120,26 @@
 			{/if}
 		</div>
 	</div>
-{#if secureDialog}
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-		role="dialog"
-		aria-modal="true"
-		aria-labelledby="soap-secure-templates-heading"
-	>
-		<div
-			class="w-[460px] max-w-full rounded-xl border border-[var(--border-strong)] bg-[var(--panel-bg)] p-4 shadow-2xl"
-		>
-			<div class="flex items-start gap-3">
-				<Icon
-					name="warning"
-					size={20}
-					strokeWidth={1.9}
-					class="mt-0.5 shrink-0 text-[var(--danger-text)]"
-				/>
-				<p id="soap-secure-templates-heading" class="text-sm leading-relaxed text-[var(--text)]">
-					{$t('vars.secureWarning')}
-				</p>
-			</div>
-			<div class="mt-4 flex flex-wrap items-center gap-2">
-				<button
-					type="button"
-					onclick={() => void resolveSecureExport(true)}
-					class="rounded-full bg-[var(--accent)] px-4 py-1.5 text-xs font-bold text-[var(--accent-text)] transition-all duration-150 hover:scale-105 hover:bg-[var(--accent-hover)] active:scale-95"
-				>
-					{$t('vars.replace')}
-				</button>
-				<button
-					type="button"
-					onclick={() => void resolveSecureExport(false)}
-					class="rounded-full bg-[var(--accent)] px-4 py-1.5 text-xs font-bold text-[var(--accent-text)] transition-all duration-150 hover:scale-105 hover:bg-[var(--accent-hover)] active:scale-95"
-				>
-					{$t('vars.keepTemplates')}
-				</button>
-				<button
-					type="button"
-					onclick={() => {
-						pendingExport = null;
-						secureDialog = false;
-					}}
-					class="rounded-full px-4 py-1.5 text-xs font-bold text-[var(--text-muted)] transition-all duration-150 hover:scale-105 hover:bg-[var(--panel-bg-alt)] active:scale-95"
-				>
-					{$t('common.cancel')}
-				</button>
-			</div>
-		</div>
-	</div>
-{/if}
+	{#if secureDialog}
+		<SecureExportDialog
+			onreplace={() => void resolveSecureExport(true)}
+			onkeep={() => void resolveSecureExport(false)}
+			oncancel={() => {
+				pendingExport = null;
+				secureDialog = false;
+			}}
+		/>
+	{/if}
 {/if}
 {#if refreshDialog}
 	{@const refresh = refreshDialog}
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-		role="dialog"
-		aria-modal="true"
-		aria-labelledby="wsdl-refresh-overwrite-heading"
-	>
-		<div
-			class="w-[420px] max-w-full rounded-xl border border-[var(--border-strong)] bg-[var(--panel-bg)] p-4 shadow-2xl"
-		>
-			<div class="flex items-start gap-3">
-				<Icon
-					name="warning"
-					size={20}
-					strokeWidth={1.9}
-					class="mt-0.5 shrink-0 text-[var(--danger-text)]"
-				/>
-				<p
-					id="wsdl-refresh-overwrite-heading"
-					class="text-sm leading-relaxed text-[var(--text)]"
-				>
-					{$t('wsdl.refreshOverwrite')}
-				</p>
-			</div>
-			<div class="mt-4 flex flex-wrap items-center gap-2">
-				<button
-					type="button"
-					onclick={() => void runRefresh(refresh.file_id, true)}
-					class="rounded-full bg-[var(--accent)] px-4 py-1.5 text-xs font-bold text-[var(--accent-text)] transition-all duration-150 hover:scale-105 hover:bg-[var(--accent-hover)] active:scale-95"
-				>
-					{$t('wsdl.resetConfirmYes')}
-				</button>
-				<button
-					type="button"
-					onclick={() => void runRefresh(refresh.file_id, false)}
-					class="rounded-full px-4 py-1.5 text-xs font-bold text-[var(--text-muted)] transition-all duration-150 hover:scale-105 hover:bg-[var(--panel-bg-alt)] active:scale-95"
-				>
-					{$t('wsdl.resetConfirmNo')}
-				</button>
-				<button
-					type="button"
-					onclick={() => (refreshDialog = null)}
-					class="rounded-full px-4 py-1.5 text-xs font-bold text-[var(--text-muted)] transition-all duration-150 hover:scale-105 hover:bg-[var(--panel-bg-alt)] active:scale-95"
-				>
-					{$t('common.cancel')}
-				</button>
-			</div>
-		</div>
-	</div>
+	<WsdlRefreshOverwriteDialog
+		onyes={() => void runRefresh(refresh.file_id, true)}
+		onno={() => void runRefresh(refresh.file_id, false)}
+		oncancel={() => (refreshDialog = null)}
+	/>
 {/if}
 
 {#if resetConfirmOpen}
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-		role="dialog"
-		aria-modal="true"
-		aria-labelledby="wsdl-reset-confirm-heading"
-	>
-		<div
-			class="w-[420px] max-w-full rounded-xl border border-[var(--border-strong)] bg-[var(--panel-bg)] p-4 shadow-2xl"
-		>
-			<div class="flex items-start gap-3">
-				<Icon
-					name="warning"
-					size={20}
-					strokeWidth={1.9}
-					class="mt-0.5 shrink-0 text-[var(--danger-text)]"
-				/>
-				<p id="wsdl-reset-confirm-heading" class="text-sm leading-relaxed text-[var(--text)]">
-					{$t('wsdl.resetConfirm')}
-				</p>
-			</div>
-			<div class="mt-4 flex flex-wrap items-center gap-2">
-				<button
-					type="button"
-					onclick={() => {
-						resetToTemplate();
-						resetConfirmOpen = false;
-					}}
-					class="rounded-full bg-[var(--accent)] px-4 py-1.5 text-xs font-bold text-[var(--accent-text)] transition-all duration-150 hover:scale-105 hover:bg-[var(--accent-hover)] active:scale-95"
-				>
-					{$t('wsdl.resetConfirmYes')}
-				</button>
-				<button
-					type="button"
-					onclick={() => {
-						resetConfirmOpen = false;
-					}}
-					class="rounded-full px-4 py-1.5 text-xs font-bold text-[var(--text-muted)] transition-all duration-150 hover:scale-105 hover:bg-[var(--panel-bg-alt)] active:scale-95"
-				>
-					{$t('wsdl.resetConfirmNo')}
-				</button>
-			</div>
-		</div>
-	</div>
+	<WsdlResetTemplateDialog onyes={resetToTemplate} onno={() => (resetConfirmOpen = false)} />
 {/if}

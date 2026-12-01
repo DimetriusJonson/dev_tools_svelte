@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
+	import SecureExportDialog from '$lib/components/SecureExportDialog.svelte';
 	import RestExplorer from '$lib/features/rest/components/RestExplorer.svelte';
 	import RestReqParamsUrl from '$lib/features/rest/components/RestReqParamsUrl.svelte';
 	import RestReqParamsCommon from '$lib/features/rest/components/RestReqParamsCommon.svelte';
@@ -1112,53 +1113,13 @@
 	</div>
 
 	{#if secureDialog}
-		<div
-			class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="secure-templates-heading"
-		>
-			<div
-				class="w-[460px] max-w-full rounded-xl border border-[var(--border-strong)] bg-[var(--panel-bg)] p-4 shadow-2xl"
-			>
-				<div class="flex items-start gap-3">
-					<Icon
-						name="warning"
-						size={20}
-						strokeWidth={1.9}
-						class="mt-0.5 shrink-0 text-[var(--danger-text)]"
-					/>
-					<p id="secure-templates-heading" class="text-sm leading-relaxed text-[var(--text)]">
-						{$t('vars.secureWarning')}
-					</p>
-				</div>
-				<div class="mt-4 flex flex-wrap items-center gap-2">
-					<button
-						type="button"
-						onclick={() => void resolveSecureExport(true)}
-						class="rounded-full bg-[var(--accent)] px-4 py-1.5 text-xs font-bold text-[var(--accent-text)] transition-all duration-150 hover:scale-105 hover:bg-[var(--accent-hover)] active:scale-95"
-					>
-						{$t('vars.replace')}
-					</button>
-					<button
-						type="button"
-						onclick={() => void resolveSecureExport(false)}
-						class="rounded-full bg-[var(--accent)] px-4 py-1.5 text-xs font-bold text-[var(--accent-text)] transition-all duration-150 hover:scale-105 hover:bg-[var(--accent-hover)] active:scale-95"
-					>
-						{$t('vars.keepTemplates')}
-					</button>
-					<button
-						type="button"
-						onclick={() => {
-							pendingExport = null;
-							secureDialog = false;
-						}}
-						class="rounded-full px-4 py-1.5 text-xs font-bold text-[var(--text-muted)] transition-all duration-150 hover:scale-105 hover:bg-[var(--panel-bg-alt)] active:scale-95"
-					>
-						{$t('common.cancel')}
-					</button>
-				</div>
-			</div>
-		</div>
+		<SecureExportDialog
+			onreplace={() => void resolveSecureExport(true)}
+			onkeep={() => void resolveSecureExport(false)}
+			oncancel={() => {
+				pendingExport = null;
+				secureDialog = false;
+			}}
+		/>
 	{/if}
 </div>
