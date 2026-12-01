@@ -45,7 +45,7 @@ git tag v0.3.0 && git push origin v0.3.0   # cuts the GitHub Release via .github
 ```
 
 - `npm run dev` runs Vite on `http://localhost:1420` with `strictPort: true`.
-- GitHub Actions pins `node-version: '24'` in both `preflight` and `build`. `lts/*` now resolves to Node 26, whose own `localStorage` accessor answers `undefined` unless the process got `--localstorage-file`; `src/test/setup.ts` repairs that, so the suite also passes on Node 20/26 (`vitest run` under a Node 26 binary is the quickest way to prove it).
+- Node is pinned to **22.20** everywhere: `.nvmrc` (`22.20`), `package.json > engines` (`>=22.20 <23`) and `node-version: '22.20'` in both `preflight` and `build`. GitHub Actions no longer uses the floating `lts/*` alias, which now resolves to Node 26, whose own `localStorage` accessor answers `undefined` unless the process got `--localstorage-file`; `src/test/setup.ts` repairs that, so the suite also passes on Node 20/24/26 (`vitest run` under another Node binary is the quickest way to prove it). In this WSL/Linux container the runtime lives in `~/.local/nodejs` (unpacked official tarball) and `~/.bashrc`/`~/.profile` put `~/.local/nodejs/bin` first in `PATH`, ahead of the distro's `/usr/bin/node`; a non-interactive shell sources neither file, so prefix a one-off command with `PATH="$HOME/.local/nodejs/bin:$PATH"`.
 - If `npm run tauri dev` fails with "Port 1420 is already in use", a stale Vite is holding it. When Tauri runs on Windows while a WSL-side `npm run dev` is alive, WSL localhost forwarding reserves 1420 on the Windows side too; find it with `ss -ltnp | grep 1420` (WSL) and stop that `vite` process.
 - `node_modules` installed from Windows only carries the win32 rollup/esbuild binaries, so Vitest, `npm run check` and `npm run build` fail under WSL with "Cannot find module @rollup/rollup-linux-x64-gnu". Restore them without touching `package-lock.json`: `npm pack @rollup/rollup-linux-x64-gnu@<rollup version> @esbuild/linux-x64@<esbuild version>`, then `tar -xzf <tgz> -C node_modules/@rollup/rollup-linux-x64-gnu --strip-components=1` (and `-C node_modules/@esbuild/linux-x64`), then `chmod +x node_modules/@esbuild/linux-x64/bin/esbuild`. A Windows-side `npm i` deletes these directories again; `npm ci` inside WSL is the persistent fix.
 - `npm run check` runs `svelte-kit sync && svelte-check`.
@@ -1022,7 +1022,8 @@ Feature mapping template:
 
 Эта секция дополняет карту в §3; файл теперь авторитетнее §3 там, где они расходятся.
 
-Конфигурация: `.editorconfig`, `.nvmrc` (24), `src-tauri/rustfmt.toml` (`edition=2021`,
+Конфигурация: `.editorconfig`, `.nvmrc` (22.20) + `"engines": { "node": ">=22.20 <23" }` в
+`package.json`, `src-tauri/rustfmt.toml` (`edition=2021`,
 `max_width=100`), `src-tauri/clippy.toml`. Тест-конфиг Vitest живёт в `vite.config.ts` (блок `test`,
 `setupFiles: ['./src/test/setup.ts']`); отдельный `vitest.config.ts` не заводили, чтобы не терять
 `sveltekit()`-плагин, который резолвит `$app/*`. Скрипты: добавлен `test:coverage`

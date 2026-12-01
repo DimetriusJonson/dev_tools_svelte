@@ -175,7 +175,7 @@ eslint.config.js
 rustfmt.toml      clippy.toml
 vitest.config.ts          # вынести test из vite.config.ts
 src/app.d.ts
-.nvmrc                    # 24
+.nvmrc                    # 22.20
 docs/
 ├── README.md             # индекс документации
 ├── architecture.md
@@ -196,7 +196,7 @@ docs/
    - `eslint.config.js` (flat config: `typescript-eslint`, `eslint-plugin-svelte`, `eslint-config-prettier`);
    - `rustfmt.toml` (`edition = "2021"`, `max_width = 100`);
    - `vitest.config.ts`, перенос `test` из `vite.config.ts`;
-   - `src/app.d.ts`, `.nvmrc`, `"engines": { "node": ">=24" }` в `package.json`;
+   - `src/app.d.ts`, `.nvmrc`, `"engines": { "node": ">=22.20 <23" }` в `package.json`;
    - скрипты: `lint`, `lint:fix`, `format`, `format:check`, `test:coverage`.
 4. Прогнать `cargo fmt` **один раз** отдельным коммитом (`style(rust): apply rustfmt`), затем включить `cargo fmt --check` в `preflight`.
 5. Добавить `cargo clippy --all-targets -- -D warnings` в `preflight`; появившиеся замечания чинить отдельными коммитами.

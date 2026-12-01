@@ -78,10 +78,11 @@ jobs:
         with:
           # Pinned instead of `lts/*`: that floating alias moved the runner to Node 26,
           # whose own `localStorage` accessor shadows jsdom's, so vitest stopped
-          # exposing browser storage and the whole suite failed. `src/lib/test-setup.ts`
+          # exposing browser storage and the whole suite failed. `src/test/setup.ts`
           # repairs the environment anyway; a pinned LTS keeps a release reproducible.
-          # Both jobs must stay on the same version.
-          node-version: '24'
+          # This is the version in `.nvmrc` and `package.json > engines`, so CI and a
+          # local `nvm use` run the same Node. Both jobs must stay on the same version.
+          node-version: '22.20'
           cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
@@ -275,8 +276,8 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          # Must match `preflight`; see the note there about why the version is pinned.
-          node-version: '24'
+          # Must match `preflight` and `.nvmrc`; see the note there about why the version is pinned.
+          node-version: '22.20'
           cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
