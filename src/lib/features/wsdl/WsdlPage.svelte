@@ -919,8 +919,15 @@
 	}
 
 	function onWindowResize(): void {
-		explorerWidth = clampExplorer(explorerWidth);
-		topHeight = clampTopHeight(topHeight);
+		// The window fires this event for every pixel of a drag-resize, so a resize that clamped
+		// nothing must not rewrite the stored rows — only a pane the new window really cut is
+		// persisted, which keeps a size chosen on a wide screen from being lost by a momentary
+		// narrow window.
+		const explorer = clampExplorer(explorerWidth);
+		const height = clampTopHeight(topHeight);
+		if (explorer === explorerWidth && height === topHeight) return;
+		explorerWidth = explorer;
+		topHeight = height;
 		void saveLayout(WSDL_EXPLORER_LAYOUT_KEY, { width: explorerWidth, height: null });
 		saveOperationLayout();
 	}

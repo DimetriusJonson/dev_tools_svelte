@@ -19,7 +19,8 @@
 		loadEditorState,
 		processLargeFile,
 		saveEditorState,
-		saveTextFile
+		saveTextFile,
+		type EditorStateRecord
 	} from '$lib/services/db';
 	import {
 		JSON_LAYOUT_KEY,
@@ -53,6 +54,9 @@
 	let fileInput = $state<HTMLInputElement | null>(null);
 
 	let copyTimer: ReturnType<typeof setTimeout> | undefined;
+	// The row the store already holds, as the JSON of the payload that produced it. The autosave
+	// compares against it so opening a page does not rewrite the state it has just read.
+	let persisted: string | null = null;
 
 	const isDarkTheme = $derived($isDark);
 
@@ -60,11 +64,17 @@
 	// row and the two tools can have different pane widths.
 	const layoutKey = $derived(mode === 'xml' ? XML_LAYOUT_KEY : JSON_LAYOUT_KEY);
 
+	// Everything right of the left pane has a fixed width: the 10px resizer, the 232px controls
+	// column, the 14px spacer, the 260px minimum of the result pane and the page's own 24px
+	// padding. A left pane wider than that reserve pushes the result panel out of the window,
+	// which the layout's `overflow-hidden` clips with no scrollbar.
+	const RIGHT_PANES_PX = 540;
+
 	// A drag measures through getBoundingClientRect, so a browser zoom or a fractional device
 	// pixel ratio produces a fractional size; SQLite stores whole pixels, so a clamped size is
 	// rounded here and the pane on screen is exactly the number that gets saved.
 	function clampWidth(value: number): number {
-		const max = typeof window === 'undefined' ? 1200 : Math.max(360, window.innerWidth - 430);
+		const max = typeof window === 'undefined' ? 1200 : Math.max(320, window.innerWidth - RIGHT_PANES_PX);
 		return Math.round(Math.min(Math.max(value, 320), max));
 	}
 
@@ -72,8 +82,26 @@
 		return { indent, doFormat, doUnescape };
 	}
 
-	function flashError(message: string): void {
-		notifyError(message);
+	function statePayload(): EditorStateRecord {
+		return {
+			tool_key: mode,
+			content: source,
+			indent,
+			opt_format: doFormat,
+			opt_unescape: doUnescape
+		};
+	}
+
+	/** An `Error` is read through its message, like every other service failure, so an interpolated
+	 *  backend text never gains an `Error: ` prefix. */
+	function errorText(error: unknown): string {
+		if (typeof error === 'string') return error;
+		if (error instanceof Error) return error.message;
+		return '';
+	}
+
+	function flashError(error: unknown): void {
+		notifyError(error);
 	}
 
 	export function setSource(value: string): void {
@@ -85,24 +113,24 @@
 			output = formatContent(mode, source, currentOptions());
 			status = '';
 		} catch {
-			output = '';
+			// A run that cannot handle the text leaves the previous result on screen: the README
+			// promises «результат не перезаписывается», and clearing it would also disable
+			// Share/Copy/Download for a result the user still wants to use.
 			flashError($t('formatter.invalid'));
 		}
 	}
 
 	export function escapeSource(): void {
-		try {
-			output = escapeContent(mode, source);
-			status = '';
-		} catch {
-			output = '';
-			flashError($t('formatter.invalid'));
-		}
+		// Escaping only rewrites characters, so it has no failure path to report.
+		output = escapeContent(mode, source);
+		status = '';
 	}
 
 	async function copyOutput(): Promise<void> {
 		if (!output) return;
-		await copyText(output);
+		// `copyText` answers `false` and raises its own toast when nothing was written; the
+		// button must not show the success icon on top of that failure.
+		if (!(await copyText(output))) return;
 		copied = true;
 		if (copyTimer) clearTimeout(copyTimer);
 		copyTimer = setTimeout(() => {
@@ -131,7 +159,9 @@
 				await saveTextFile(path, output);
 				status = $t('formatter.saved', { path });
 			} catch (error) {
-				flashError(String(error));
+				// A failed write must not keep claiming the previous file was saved.
+				status = '';
+				flashError(error);
 			}
 			return;
 		}
@@ -164,7 +194,7 @@
 			fileName = basename(path);
 			status = fileName;
 		} catch (error) {
-			flashError(String(error));
+			flashError(error);
 		}
 	}
 
@@ -193,7 +223,6 @@
 				output = formatContent(mode, source, currentOptions());
 				status = fileName;
 			} catch {
-				output = '';
 				flashError($t('formatter.invalid'));
 			}
 			return;
@@ -219,7 +248,7 @@
 			});
 			status = $t('formatter.fileDone', { path: result.output_path });
 		} catch (error) {
-			flashError($t('formatter.fileError', { message: String(error) }));
+			flashError($t('formatter.fileError', { message: errorText(error) }));
 		} finally {
 			busy = false;
 		}
@@ -251,7 +280,13 @@
 	}
 
 	function onWindowResize(): void {
-		leftWidth = clampWidth(leftWidth);
+		const clamped = clampWidth(leftWidth);
+		// The window fires this event for every pixel of a drag-resize, so a resize that clamped
+		// nothing must not rewrite the stored row — only a pane the new window really cut is
+		// persisted, which is what keeps a size chosen on a wide screen from being lost by a
+		// momentary narrow window.
+		if (clamped === leftWidth) return;
+		leftWidth = clamped;
 		saveWidth();
 	}
 
@@ -265,6 +300,7 @@
 					indent = saved.indent;
 					doFormat = saved.opt_format;
 					doUnescape = saved.opt_unescape;
+					persisted = JSON.stringify(statePayload());
 				}
 			} catch {
 				/* keep defaults */
@@ -285,16 +321,14 @@
 	});
 
 	$effect(() => {
-		const payload = {
-			tool_key: mode,
-			content: source,
-			indent,
-			opt_format: doFormat,
-			opt_unescape: doUnescape
-		};
+		const payload = statePayload();
 		if (!hydrated) return;
+		const written = JSON.stringify(payload);
+		if (written === persisted) return;
 		const timer = setTimeout(() => {
-			void saveEditorState(payload);
+			void saveEditorState(payload).then(() => {
+				persisted = written;
+			});
 		}, 450);
 		return () => clearTimeout(timer);
 	});
@@ -426,7 +460,8 @@
 			<button
 				type="button"
 				onclick={execute}
-				class="flex h-10 w-full items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-text)] transition-all duration-150 hover:scale-105 hover:bg-[var(--accent-hover)] active:scale-95"
+				disabled={busy}
+				class="flex h-10 w-full items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-text)] transition-all duration-150 hover:scale-105 hover:bg-[var(--accent-hover)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
 				aria-label={$t('formatter.format')}
 				title={$t('formatter.format')}
 			>
@@ -436,7 +471,8 @@
 			<button
 				type="button"
 				onclick={escapeSource}
-				class="h-10 w-full rounded-full bg-[var(--accent)] px-3 text-[15px] font-bold text-[var(--accent-text)] transition-all duration-150 hover:scale-105 hover:bg-[var(--accent-hover)] active:scale-95"
+				disabled={busy}
+				class="h-10 w-full rounded-full bg-[var(--accent)] px-3 text-[15px] font-bold text-[var(--accent-text)] transition-all duration-150 hover:scale-105 hover:bg-[var(--accent-hover)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
 			>
 				{$t('common.escape')}
 			</button>

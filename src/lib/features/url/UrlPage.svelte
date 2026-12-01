@@ -91,7 +91,13 @@
 	}
 
 	function onWindowResize(): void {
-		topHeight = clampHeight(topHeight);
+		const clamped = clampHeight(topHeight);
+		// The window fires this event for every pixel of a drag-resize, so a resize that clamped
+		// nothing must not rewrite the stored row — only a pane the new window really cut is
+		// persisted, which keeps a height chosen on a tall screen from being lost by a momentary
+		// short window.
+		if (clamped === topHeight) return;
+		topHeight = clamped;
 		saveHeight();
 	}
 
